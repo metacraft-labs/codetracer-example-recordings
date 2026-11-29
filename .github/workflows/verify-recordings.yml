@@ -20,6 +20,12 @@
 # tables passed every check made through `ct-print`, and the Rust readers
 # refused them. The pre-commit hook runs the same check on a commit that
 # changes a recording (`pre-commit-verify-recordings.sh`).
+#
+# The job's log carries `TEST-COUNTS: executed=N passed=N failed=N skipped=N`
+# lines, which CI test audits read: one from `test_verify_all_recordings.sh`
+# (its cases) and one from `verify-all-recordings.sh` (each recording checked
+# is executed; each listed file refused as listed is skipped, with its reason
+# on a `SKIP:` line).
 
 name: "Verify recordings"
 
@@ -57,6 +63,9 @@ jobs:
         uses: actions/checkout@v5
         with:
           persist-credentials: false
+
+      - name: Test the recording counts
+        run: bash .github/scripts/test_verify_all_recordings.sh
 
       - name: Set up Nix
         uses: metacraft-labs/devops-modules/.github/setup-nix@dev
