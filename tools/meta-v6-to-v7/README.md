@@ -25,7 +25,10 @@ fixtures this tool upgraded: each, with its version byte set back to 6, must
 have the sha256 of its version-6 file at `76e71a4^`, and must upgrade back to
 itself. The macOS emulator fixtures and the macOS and Windows platform
 traces were re-recorded on 2026-11-16 at the current version, so they left
-the table; the JavaScript, Ruby and Linux x86-64 traces remain.
+the table; the JavaScript, Ruby and Linux x86-64 traces remain. The
+`verify-recordings` workflow builds and runs the test
+(`.github/scripts/run-tool-tests.sh`), with nimcrypto at the commit
+codetracer's `libs/nimcrypto` submodule pins.
 
 ```sh
 TF=../../../codetracer-trace-format-nim/src   # the workspace sibling

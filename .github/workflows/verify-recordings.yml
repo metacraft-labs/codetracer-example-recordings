@@ -21,11 +21,23 @@
 # refused them. The pre-commit hook runs the same check on a commit that
 # changes a recording (`pre-commit-verify-recordings.sh`).
 #
+# Before the recordings, the job builds and runs the repository's own test
+# programs (`run-tool-tests.sh`): the self-tests of the three scanners
+# (`test_ct_credential_scan.nim`, `test_ct_member_names.nim`,
+# `test_ct_leak_scan.nim`), each against the scanner built here, and the
+# `meta.dat` v6 -> v7 converter's test (`tools/meta-v6-to-v7`), with nimcrypto
+# at the commit codetracer's `libs/nimcrypto` submodule pins. None needs a
+# recording host: each writes the containers it checks with the pinned
+# writer. This is the one workflow that runs without a person, so every test
+# program is run here or listed as manual-only, with its reason, in
+# `.github/workflows/README.md`; `test_run_tool_tests.sh` checks that.
+#
 # The job's log carries `TEST-COUNTS: executed=N passed=N failed=N skipped=N`
 # lines, which CI test audits read: one from `test_verify_all_recordings.sh`
-# (its cases) and one from `verify-all-recordings.sh` (each recording checked
-# is executed; each listed file refused as listed is skipped, with its reason
-# on a `SKIP:` line).
+# (its cases), one from `test_run_tool_tests.sh` (its cases), one from
+# `run-tool-tests.sh` (each case the test programs report) and one from
+# `verify-all-recordings.sh` (each recording checked is executed; each listed
+# file refused as listed is skipped, with its reason on a `SKIP:` line).
 
 name: "Verify recordings"
 
@@ -67,17 +79,23 @@ jobs:
       - name: Test the recording counts
         run: bash .github/scripts/test_verify_all_recordings.sh
 
+      - name: Test the tool-test counts, and that every test program runs
+        run: bash .github/scripts/test_run_tool_tests.sh
+
       - name: Set up Nix
         uses: metacraft-labs/devops-modules/.github/setup-nix@dev
         with:
           trusted-public-keys: ${{ vars.ATTIC_TRUSTED_PUBLIC_KEY }}
           substituters: ${{ vars.ATTIC_SUBSTITUTER }}
 
-      - name: Provision the pinned readers
+      - name: Provision the pinned readers and nimcrypto
         run: bash .github/scripts/provision-readers.sh "$CODETRACER_REF" ..
 
       - name: Build both readers and the checkers
         run: bash .github/scripts/build-verify-tools.sh ../ct-verify-tools ../codetracer-trace-format-nim ../codetracer-trace-format
+
+      - name: Build and run the scanner and converter tests
+        run: bash .github/scripts/run-tool-tests.sh ../ct-verify-tools ../codetracer-trace-format-nim ../nimcrypto
 
       - name: Verify every committed recording with both readers
         run: |
