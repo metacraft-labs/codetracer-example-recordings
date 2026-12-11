@@ -287,9 +287,13 @@ is one check; a program that does not build, stops without reporting a
 failed case or reports no case is one more failed check.
 `test_run_tool_tests.sh`, an earlier step, holds those counts against a
 stand-in compiler, and checks that every test program the repository holds
-is run by a step of this workflow or listed in the table below. The
-regeneration jobs of `regen-device-recordings.yml` also run the scanner
-tests, against the scanners they build on each platform they record on.
+(a tracked file named `test*`, `t_*`, `verify*`, `check*` or `e2e*`, outside
+the recording trees and `.github/workflows/`) is run by a step of this
+workflow or listed in the table below. The recordings are verified even when
+a test program fails, so that failure does not hide the recordings verdict;
+either failure fails the job. The regeneration jobs of
+`regen-device-recordings.yml` also run the scanner tests, against the
+scanners they build on each platform they record on.
 
 ### Manual-only tests
 

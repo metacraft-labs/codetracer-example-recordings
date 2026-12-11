@@ -28,9 +28,11 @@
 # `meta.dat` v6 -> v7 converter's test (`tools/meta-v6-to-v7`), with nimcrypto
 # at the commit codetracer's `libs/nimcrypto` submodule pins. None needs a
 # recording host: each writes the containers it checks with the pinned
-# writer. This is the one workflow that runs without a person, so every test
-# program is run here or listed as manual-only, with its reason, in
-# `.github/workflows/README.md`; `test_run_tool_tests.sh` checks that.
+# writer. The recordings are verified even when one of those tests fails, so
+# both verdicts are in the log; either failure fails the job. This is the one
+# workflow that runs without a person, so every test program is run here or
+# listed as manual-only, with its reason, in `.github/workflows/README.md`;
+# `test_run_tool_tests.sh` checks both.
 #
 # The job's log carries `TEST-COUNTS: executed=N passed=N failed=N skipped=N`
 # lines, which CI test audits read: one from `test_verify_all_recordings.sh`
@@ -92,12 +94,17 @@ jobs:
         run: bash .github/scripts/provision-readers.sh "$CODETRACER_REF" ..
 
       - name: Build both readers and the checkers
+        id: build-tools
         run: bash .github/scripts/build-verify-tools.sh ../ct-verify-tools ../codetracer-trace-format-nim ../codetracer-trace-format
 
       - name: Build and run the scanner and converter tests
         run: bash .github/scripts/run-tool-tests.sh ../ct-verify-tools ../codetracer-trace-format-nim ../nimcrypto
 
+      # Also after a failed tool test, so that failure does not hide the
+      # recordings verdict; either failure fails the job. Not in a cancelled
+      # run, and not without the tools to check with.
       - name: Verify every committed recording with both readers
+        if: ${{ !cancelled() && steps.build-tools.outcome == 'success' }}
         run: |
           bash .github/scripts/verify-all-recordings.sh \
             ../ct-verify-tools/ct-print ../ct-verify-tools/ct-credential-scan \

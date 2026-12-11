@@ -5,20 +5,27 @@
 # Usage:
 #   test_run_tool_tests.sh
 #
-# Two cases read the repository as committed:
+# This repository's rule for its tests:
 #
-#   - `verify-recordings.yml`, the one workflow that runs without a person
-#     (pushes and pull requests to `dev` and `stable`), keeps those triggers
-#     and runs `run-tool-tests.sh` in a step;
-#   - every test program the repository holds outside the recording trees (a
-#     tracked file whose name starts with `test`, `t_`, `verify`, `check` or
-#     `e2e`, the names CI test audits treat as tests) is run by a step of that
-#     workflow, directly or through a repository script a step runs, or is
-#     listed with its reason in the "Manual-only tests" table of
-#     `.github/workflows/README.md`. What a step runs is read from the text:
-#     the program's path on a line of the step's `run:` script, or of a shell
-#     script reached so, that is not a comment. This file is not followed: it
-#     names programs it does not run.
+#   - A test program is a tracked file whose name starts with `test`, `t_`,
+#     `verify`, `check` or `e2e` (`test*`, `t_*`, `verify*`, `check*`,
+#     `e2e*`: the names CI test audits treat as tests), anywhere but in the
+#     recording trees (`mcr/`, `<language>/flow_test/`) and
+#     `.github/workflows/`.
+#   - Every test program is run by `verify-recordings.yml`, the one workflow
+#     that runs without a person (pushes and pull requests to `dev` and
+#     `stable`), or is listed, with the reason that workflow cannot run it,
+#     in the "Manual-only tests" table of `.github/workflows/README.md`.
+#   - What the workflow runs is read from the text: a program is run when its
+#     path is on a line, not a comment, of a step's `run:` script, or of a
+#     shell script under `.github/scripts/` that such a line names, followed
+#     to any depth. This file is not followed: it names programs it does not
+#     run.
+#
+# Three cases read the repository as committed: the workflow keeps those
+# triggers and runs `run-tool-tests.sh` in a step; the step that verifies the
+# recordings runs even when the tool tests fail, and a failure of either fails
+# the job; every test program is run or listed as manual-only.
 #
 # The other cases run `run-tool-tests.sh` against stand-ins and compare its
 # `TEST-COUNTS:` line and exit status with what each case expects. Mocks:
@@ -106,6 +113,63 @@ $(grep -v '^[[:space:]]*#' "$REPO/$path")"
   printf '%s\n' "$text"
 }
 
+# recordings_problem: why a failed tool-test step would stop the workflow's
+# recordings check, or a failure of either would not fail the job; nothing if
+# neither. Reads each step's `id:`, `if:`, `continue-on-error:` and `run:`
+# keys, `run:` in the inline and the block form.
+recordings_problem() {
+  awk '
+    function indent(s) { match(s, /^ */); return RLENGTH }
+    function value(s) {
+      sub(/^[[:space:]]*[A-Za-z-]+:[[:space:]]*/, "", s); sub(/[[:space:]]+$/, "", s); return s
+    }
+    in_steps && $0 !~ /^[[:space:]]*(#.*)?$/ && indent($0) <= steps { in_steps = 0; block = 0 }
+    /^[[:space:]]*steps:[[:space:]]*$/ { in_steps = 1; steps = indent($0); item = -1; next }
+    !in_steps { next }
+    block {
+      if ($0 ~ /^[[:space:]]*$/ || indent($0) > key) {
+        if ($0 !~ /^[[:space:]]*#/) run[n] = run[n] " " $0
+        next
+      }
+      block = 0
+    }
+    /^[[:space:]]*- / && (item < 0 || indent($0) == item) { item = indent($0); n++ }
+    {
+      line = $0
+      if (indent(line) == item && substr(line, item + 1, 2) == "- ") {
+        line = substr(line, 1, item) "  " substr(line, item + 3)
+      }
+      if (indent(line) != item + 2) next
+      if (line ~ /^ *id:/) id[n] = value(line)
+      else if (line ~ /^ *if:/) cond[n] = value(line)
+      else if (line ~ /^ *continue-on-error:/) coe[n] = value(line)
+      else if (line ~ /^ *run:/) {
+        key = item + 2
+        v = value(line)
+        if (v ~ /^[|>][-+]?$/) block = 1
+        else run[n] = run[n] " " v
+      }
+    }
+    END {
+      for (i = n; i >= 1; i--) {
+        if (run[i] ~ /\.github\/scripts\/run-tool-tests\.sh/) tests = i
+        if (run[i] ~ /\.github\/scripts\/verify-all-recordings\.sh/) recordings = i
+      }
+      if (!tests || !recordings) {
+        print "no step runs run-tool-tests.sh, or none runs verify-all-recordings.sh"
+      } else if (coe[tests] !~ /^(false)?$/ || coe[recordings] !~ /^(false)?$/) {
+        print "a failure of the tool tests or of the recordings check does not fail the job (continue-on-error)"
+      } else if (recordings > tests) {
+        c = cond[recordings]
+        if (c !~ /always\(\)|!cancelled\(\)/ || c ~ /success\(\)/ ||
+          (id[tests] != "" && index(c, "steps." id[tests] "."))) {
+          print "the recordings check is skipped when the tool tests fail: its if: is \"" c "\"," \
+            " want always() or !cancelled(), without success() or the tool-test step"
+        }
+      }
+    }' "$WORKFLOW"
+}
+
 # manual_only_reason <path>: the reason the "Manual-only tests" table of the
 # workflows README gives for <path>, if it lists it.
 manual_only_reason() {
@@ -129,6 +193,9 @@ elif ! run_lines "$WORKFLOW" | grep -qF '.github/scripts/run-tool-tests.sh'; the
   problem="no step of verify-recordings.yml runs .github/scripts/run-tool-tests.sh"
 fi
 report "verify-recordings runs on pushes and pull requests and runs run-tool-tests.sh" "$problem"
+
+problem="$(recordings_problem)" || problem="cannot read the steps of verify-recordings.yml (awk exited $?)"
+report "the recordings are verified when the tool tests fail, and either failure fails the job" "$problem"
 
 reached="$(reached_text)"
 unreached=""
