@@ -119,10 +119,10 @@ gh workflow run regen-device-recordings.yml --ref agents \
   -f codetracer_ref=agents -f platforms=all
 ```
 
-All workflows are **`workflow_dispatch`** (manual). Each has an optional
-monthly `schedule` cron that is commented out — enable it per platform if
-unattended refresh is wanted (except `android-arm64`, which is physically
-device-bound and intentionally manual-only).
+All the regeneration workflows are **`workflow_dispatch`** (manual). Each
+has an optional monthly `schedule` cron that is commented out — enable it per
+platform if unattended refresh is wanted (except `android-arm64`, which is
+physically device-bound and intentionally manual-only).
 
 | Workflow file                                        | Fixture(s)                                | Runner it needs                                                            | Regen script                              |
 | ---------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- |
@@ -264,3 +264,39 @@ whatever that reader accepts. Two converted `eme5` fixtures carried
 and the Rust readers refused them. The pre-commit hook
 `verify-committed-recordings` (`pre-commit-verify-recordings.sh`) runs the
 same check on the staged files when a commit changes a recording.
+
+### The repository's own tests
+
+Before the recordings, the job runs `.github/scripts/run-tool-tests.sh`. It
+builds `ct-leak-scan` beside the two scanners `build-verify-tools.sh` built,
+then builds and runs every test program the repository holds:
+
+| Test program                                  | What it checks                                                                                                                                     | Run against                         |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `.github/scripts/test_ct_credential_scan.nim` | Fake tokens, authorization headers and keys planted in containers, in the raw bytes and inside zstd frames, are refused; a clean look-alike passes | `ct-credential-scan`                |
+| `.github/scripts/test_ct_member_names.nim`    | Storable member names pass; a member stored under a lossy key fails, named                                                                         | `ct-member-names`                   |
+| `.github/scripts/test_ct_leak_scan.nim`       | Planted personal data and source text are refused, in every place a recording can hold them, with `--no-host-identity`                             | `ct-leak-scan`                      |
+| `tools/meta-v6-to-v7/test_meta_v6_to_v7.nim`  | The `meta.dat` v6 to v7 upgrade gives the current writer's bytes, its refusals, and the pinned committed fixtures it upgraded                      | nimcrypto, for the fixtures' sha256 |
+
+None of them needs a recording host or special hardware: each writes the
+CTFS containers it checks with the writer of the pinned
+`codetracer-trace-format-nim`. nimcrypto is cloned at the commit
+codetracer's `libs/nimcrypto` submodule pins (`provision-readers.sh`). The
+script ends with a `TEST-COUNTS:` line in which each case a program reports
+is one check; a program that does not build, stops without reporting a
+failed case or reports no case is one more failed check.
+`test_run_tool_tests.sh`, an earlier step, holds those counts against a
+stand-in compiler, and checks that every test program the repository holds
+is run by a step of this workflow or listed in the table below. The
+regeneration jobs of `regen-device-recordings.yml` also run the scanner
+tests, against the scanners they build on each platform they record on.
+
+### Manual-only tests
+
+These tests need a host that the `verify-recordings` runner
+(`[self-hosted, nixos]`, Linux) is not. They run only when a person
+dispatches the job named.
+
+| Test                                            | Why it is manual-only                                                                                                                                                                                                                                                                                                                                         | Where it runs                                                                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `.github/scripts/verify-windows-recordings.ps1` | It replays the two Windows recordings natively, with `ct-mcr replay-worker --verify --replay-strict` beside the stage-0 runtime the recording carries, so it needs a Windows x64 host and a `ct-mcr` built there with the VS Build Tools and the DIY Nim, from the recorder revision codetracer pins. It checks a regenerated fixture before it is committed. | `regen-device-recordings.yml`, job `windows-x86_64` (`-f platforms=windows-x86_64`), after `regenerate.ps1` |

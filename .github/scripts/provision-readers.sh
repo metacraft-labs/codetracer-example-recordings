@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # Clone the two trace-format repositories at the revisions codetracer pins,
-# next to this checkout, for `build-verify-tools.sh`:
+# next to this checkout, for `build-verify-tools.sh`, and nimcrypto for
+# `run-tool-tests.sh`:
 #
 #   <parent-dir>/codetracer-trace-format-nim   (the Nim reader, ct-print)
 #   <parent-dir>/codetracer-trace-format       (the Rust readers)
+#   <parent-dir>/nimcrypto                     (test_meta_v6_to_v7's sha256)
 #
 # Usage:
 #   provision-readers.sh <codetracer-ref> <parent-dir>
 #
 # The revisions are the ones codetracer's committed repro.lock names at
-# <codetracer-ref>: the readers codetracer opens these recordings with. Both
-# repositories are public, so no token is needed. Writes
+# <codetracer-ref>: the readers codetracer opens these recordings with. The
+# lock names no nimcrypto; it is the commit codetracer's `libs/nimcrypto`
+# submodule pins there, the copy tools/meta-v6-to-v7/README.md builds with.
+# The repositories are public, so no token is needed. Writes
 # `<parent-dir>/reader-pins.txt`.
 
 set -euo pipefail
@@ -34,8 +38,21 @@ if [ -z "$CODETRACER_SHA" ]; then
   exit 1
 fi
 LOCK="$(mktemp)"
-trap 'rm -f "$LOCK"' EXIT
+TREE="$(mktemp -d)"
+trap 'rm -rf "$LOCK" "$TREE"' EXIT
 curl -fsSL -o "$LOCK" "https://raw.githubusercontent.com/metacraft-labs/codetracer/$CODETRACER_SHA/repro.lock"
+
+# checkout <dir> <url> <sha>: <dir> as a shallow checkout of <url> at <sha>.
+checkout() {
+  if [ ! -d "$1/.git" ]; then
+    rm -rf "$1"
+    git init -q "$1"
+    git -C "$1" remote add origin "$2"
+  fi
+  git -C "$1" fetch -q --depth 1 origin "$3"
+  git -C "$1" checkout -q --force --detach FETCH_HEAD
+  git -C "$1" clean -q -ffdx
+}
 
 PINS="$PARENT/reader-pins.txt"
 echo "codetracer=$CODETRACER_SHA" >"$PINS"
@@ -52,16 +69,23 @@ for repo in codetracer-trace-format-nim codetracer-trace-format; do
     echo "error: codetracer@$CODETRACER_SHA repro.lock pins no $repo revision" >&2
     exit 1
   fi
-  dir="$PARENT/$repo"
-  if [ ! -d "$dir/.git" ]; then
-    rm -rf "$dir"
-    git init -q "$dir"
-    git -C "$dir" remote add origin "$ORG_URL/$repo"
-  fi
-  git -C "$dir" fetch -q --depth 1 origin "$sha"
-  git -C "$dir" checkout -q --force --detach FETCH_HEAD
-  git -C "$dir" clean -q -ffdx
+  checkout "$PARENT/$repo" "$ORG_URL/$repo" "$sha"
   echo "  $repo @ $sha"
   echo "$repo=$sha" >>"$PINS"
 done
+
+# nimcrypto: the submodule's commit and URL, read from codetracer's tree at
+# the same commit, fetched without file contents.
+git init -q "$TREE"
+git -C "$TREE" remote add origin "$ORG_URL/codetracer"
+git -C "$TREE" fetch -q --depth 1 --filter=blob:none origin "$CODETRACER_SHA"
+sha="$(git -C "$TREE" ls-tree FETCH_HEAD libs/nimcrypto | awk '$2 == "commit" { print $3 }')"
+url="$(git -C "$TREE" config --blob FETCH_HEAD:.gitmodules --get submodule.libs/nimcrypto.url || true)"
+if [ -z "$sha" ] || [ -z "$url" ]; then
+  echo "error: codetracer@$CODETRACER_SHA pins no libs/nimcrypto submodule" >&2
+  exit 1
+fi
+checkout "$PARENT/nimcrypto" "$url" "$sha"
+echo "  nimcrypto @ $sha"
+echo "nimcrypto=$sha" >>"$PINS"
 echo "Pins written to $PINS"
