@@ -1,0 +1,846 @@
+################################################################
+# codetracer-example-recordings landing gate
+# started:   2026-12-12T08:36:01Z
+# runner:    uid=30033(gate) gid=30033(gate) groups=30033(gate)  host: Linux 6.18.44-fc-v1607 x86_64
+# repo:      /home/gate/ws/codetracer-example-recordings
+# git rev-parse HEAD (at start): 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032
+# HEAD^{tree}:                   2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2
+# expected HEAD:                 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032
+# base (for staging the merge):  c6d317d291ec1cdb34e814f2ef3539c4fd76a943
+# worktree clean at start:       yes
+################################################################
+
+=== TOOLS (login shell, PATH prefix /home/gate/tools/bin, SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt)
++ command -v prek prettier editorconfig-checker nixfmt tofu nix git bash curl python3
+/home/gate/tools/bin/prek
+/home/gate/tools/bin/prettier
+/home/gate/tools/bin/editorconfig-checker
+/home/gate/tools/bin/nixfmt
+/home/gate/tools/bin/tofu
+/nix/var/nix/profiles/default/bin/nix
+/usr/bin/git
+/usr/bin/bash
+/usr/bin/curl
+/usr/local/bin/python3
++ prek --version
+prek 0.2.17
++ prettier --version
+3.6.2
++ editorconfig-checker --version
+3.5.0
++ nixfmt --version
+nixfmt 1.2.0
++ tofu version
++ head -1
+OpenTofu v1.10.9
++ nix --version
+nix (Nix) 2.34.6
++ git --version
+git version 2.43.0
++ bash --version
++ head -1
+GNU bash, version 5.2.21(1)-release (x86_64-pc-linux-gnu)
++ nix config show substituters
+https://cache.nixos.org/
++ nix store info
++ head -1
+Store URL: daemon
+
+=== STEP P: pre-commit hooks: prek run --all-files, merge staged against base
+$ 
+git reset -q --soft c6d317d291ec1cdb34e814f2ef3539c4fd76a943
+echo "HEAD now c6d317d291ec1cdb34e814f2ef3539c4fd76a943 (base); index tree $(git write-tree) (must be the merge tree $(git rev-parse 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032^{tree}))"
+test "$(git write-tree)" = "$(git rev-parse 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032^{tree})"
+echo '--- staged (merge vs base):'
+git diff --cached --stat
+git diff --cached --name-status --diff-filter=A
+rc=0
+prek run --all-files --show-diff-on-failure --color never || rc=$?
+echo "--- prek exit: $rc"
+echo '--- worktree changes left by the hooks (git status --porcelain):'
+git status --porcelain
+exit $rc
+start: 2026-12-12T08:36:02Z   HEAD at start: 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032   tree: 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2
+HEAD now c6d317d291ec1cdb34e814f2ef3539c4fd76a943 (base); index tree 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2 (must be the merge tree 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2)
+--- staged (merge vs base):
+ .github/scripts/provision-readers.sh    |  50 ++++--
+ .github/scripts/run-tool-tests.sh       | 173 ++++++++++++++++++
+ .github/scripts/test_run_tool_tests.sh  | 302 ++++++++++++++++++++++++++++++++
+ .github/workflows/README.md             |  44 ++++-
+ .github/workflows/verify-recordings.yml |  26 ++-
+ tools/meta-v6-to-v7/README.md           |   5 +-
+ 6 files changed, 578 insertions(+), 22 deletions(-)
+A	.github/scripts/run-tool-tests.sh
+A	.github/scripts/test_run_tool_tests.sh
+check for added large files...............................................Passed
+fix end of files..........................................................Passed
+editorconfig-checker......................................................Passed
+nixfmt................................................(no files to check)Skipped
+terraform-format......................................(no files to check)Skipped
+verify committed recordings with both trace readers.......................Passed
+prettier..................................................................Failed
+- hook id: prettier
+- files were modified by this hook
+  [warn] FIXTURE_IDS.md
+  [warn] Code style issues fixed in the above file.
+  [warn] README.md
+  [warn] Code style issues fixed in the above file.
+All changes made by hooks:
+diff --git a/FIXTURE_IDS.md b/FIXTURE_IDS.md
+index 90e713d..d862a4a 100644
+--- a/FIXTURE_IDS.md
++++ b/FIXTURE_IDS.md
+@@ -50,11 +50,11 @@ recordings.
+ | `mcr/linux-x86_64/visual-gl-scene/trace.ct` | `01a1e037-66be-7e27-9482-c0710f7aebf2` | `gl_scene` recorded by `ct-mcr record --interpose` under a scrubbed environment (`visual-gl-scene/regenerate.sh`), container v5 / `meta.dat` v7, its gfx stream beside it. The id is the one the recorder minted: interpose `record` has no `--recording-id`. codetracer's Visual Replay suites and their captured answers open it through the `examples/recordings` submodule. |
+ | `mcr/linux-arm64/trace.ct`                  | `019e3a35-2541-7a00-8aaa-43ff20020001` | **Pending first CI generation** — `mcr/linux-arm64/regenerate.sh` + `regen-mcr-linux-arm64.yml` exist; awaits a run on an aarch64 Linux host. Raw id embeds once the recorder gains v3 `meta.dat` (interpose `record` has no `--recording-id`).                                                                                                                                 |
+ | `mcr/linux-arm64/trace-portable.ct`         | `019e3a35-2541-7a00-8aaa-43ff20020002` | **Pending first CI generation** — pinned on the `ct-mcr export --portable --recording-id` step in `regenerate.sh`.                                                                                                                                                                                                                                                              |
+-| `mcr/macos-arm64/trace.ct`                  | `019e3a35-2542-7a00-8aaa-43ff20030001` | Real cooperative recording of `ct_fixture_prog` with its entry snapshot (Apple Silicon Mac, 2026-11-16). The raw id is minted by the recorder: `ct_recording_init` cannot pin it.                                                                                                                                                                                                                                                                                                                               |
++| `mcr/macos-arm64/trace.ct`                  | `019e3a35-2542-7a00-8aaa-43ff20030001` | Real cooperative recording of `ct_fixture_prog` with its entry snapshot (Apple Silicon Mac, 2026-11-16). The raw id is minted by the recorder: `ct_recording_init` cannot pin it.                                                                                                                                                                                               |
+ | `mcr/macos-arm64/trace-portable.ct`         | `019e3a35-2542-7a00-8aaa-43ff20030002` | Portable export of the macOS ARM64 raw trace.                                                                                                                                                                                                                                                                                                                                   |
+-| `mcr/ios-arm64/trace.ct`                    | `019e3a35-2543-7a00-8aaa-43ff20040001` | Real cooperative recording in an iOS 26.5 simulator, 7 events and the entry snapshot (2026-11-16). The raw id is minted by the recorder.                                                                                                                                                                                                                                                                                                                        |
++| `mcr/ios-arm64/trace.ct`                    | `019e3a35-2543-7a00-8aaa-43ff20040001` | Real cooperative recording in an iOS 26.5 simulator, 7 events and the entry snapshot (2026-11-16). The raw id is minted by the recorder.                                                                                                                                                                                                                                        |
+ | `mcr/ios-arm64/trace-portable.ct`           | `019e3a35-2543-7a00-8aaa-43ff20040002` | Portable export of the iOS ARM64 raw trace.                                                                                                                                                                                                                                                                                                                                     |
+-| `mcr/android-arm64/trace.ct`                | `019e3a35-2544-7a00-8aaa-43ff20050001` | Real cooperative recording on an arm64 Android emulator (android-34), 7 events and the entry snapshot (2026-11-16). The raw id is minted by the recorder.                                                                                                                                                                                                                                                                                                                       |
++| `mcr/android-arm64/trace.ct`                | `019e3a35-2544-7a00-8aaa-43ff20050001` | Real cooperative recording on an arm64 Android emulator (android-34), 7 events and the entry snapshot (2026-11-16). The raw id is minted by the recorder.                                                                                                                                                                                                                       |
+ | `mcr/android-arm64/trace-portable.ct`       | `019e3a35-2544-7a00-8aaa-43ff20050002` | Portable export of the Android ARM64 raw trace.                                                                                                                                                                                                                                                                                                                                 |
+ | `mcr/windows-x86_64/trace.ct`               | `019e3a35-2545-7a00-8aaa-43ff20060001` | Raw `ct-mcr record` trace (stage-0 bootstrap, global turns) under a cleared environment, container v5 / `meta.dat` v7 (recorded on a self-hosted Windows runner by `regen-device-recordings.yml`). The raw id is minted by the recorder.                                                                                                                                        |
+ | `mcr/windows-x86_64/trace-portable.ct`      | `019e3a35-2545-7a00-8aaa-43ff20060002` | Portable export of the windows-x86_64 raw trace; id pinned by `ct-mcr export --recording-id` in `regenerate.ps1`.                                                                                                                                                                                                                                                               |
+diff --git a/README.md b/README.md
+index d80418c..13db3ec 100644
+--- a/README.md
++++ b/README.md
+@@ -20,14 +20,14 @@ was produced by a real CodeTracer recorder over a real program.
+ 
+ ### MCR Recordings
+ 
+-| Platform       | Directory             | Device                            | Format       |
+-| -------------- | --------------------- | --------------------------------- | ------------ |
+-| macOS ARM64    | `mcr/macos-arm64/`    | Apple Silicon Mac (M1)            | `.ct` (CTFS) |
+-| Linux x86_64   | `mcr/linux-x86_64/`   | Linux AMD64 (ct-mcr interpose)    | `.ct` (CTFS) |
++| Platform       | Directory             | Device                              | Format       |
++| -------------- | --------------------- | ----------------------------------- | ------------ |
++| macOS ARM64    | `mcr/macos-arm64/`    | Apple Silicon Mac (M1)              | `.ct` (CTFS) |
++| Linux x86_64   | `mcr/linux-x86_64/`   | Linux AMD64 (ct-mcr interpose)      | `.ct` (CTFS) |
+ | Android ARM64  | `mcr/android-arm64/`  | arm64 Android emulator (android-34) | `.ct` (CTFS) |
+-| iOS ARM64      | `mcr/ios-arm64/`      | iOS 26.5 simulator                | `.ct` (CTFS) |
+-| Windows x86_64 | `mcr/windows-x86_64/` | Windows 11 x64 (ct-mcr interpose) | `.ct` (CTFS) |
+-| Linux ARM64    | `mcr/linux-arm64/`    | Linux ARM64 (ct-mcr interpose)    | `.ct` (CTFS) |
++| iOS ARM64      | `mcr/ios-arm64/`      | iOS 26.5 simulator                  | `.ct` (CTFS) |
++| Windows x86_64 | `mcr/windows-x86_64/` | Windows 11 x64 (ct-mcr interpose)   | `.ct` (CTFS) |
++| Linux ARM64    | `mcr/linux-arm64/`    | Linux ARM64 (ct-mcr interpose)      | `.ct` (CTFS) |
+ 
+ ### MCR emulator fixtures
+ 
+@@ -80,14 +80,14 @@ implementation.
+ Each platform recording needs a `regenerate.sh` (or `.ps1` on Windows)
+ that produces both `trace.ct` and `trace-portable.ct`. Status:
+ 
+-| Platform       | `regenerate.sh` | `trace.ct`       | `trace-portable.ct` | Notes                                                                       |
+-| -------------- | --------------- | ---------------- | ------------------- | --------------------------------------------------------------------------- |
+-| linux-x86_64   | done            | done             | done                | Reference implementation                                                    |
+-| macos-arm64    | done            | done             | done                | —                                                                           |
+-| windows-x86_64 | done (.ps1)     | done             | done                | —                                                                           |
+-| android-arm64  | done            | done             | done                | —                                                                           |
+-| ios-arm64      | done            | done             | done                | —                                                                           |
+-| linux-arm64    | done            | TODO             | TODO                | Script + CI workflow ready; traces pending first run on an ARM64 Linux host |
++| Platform       | `regenerate.sh` | `trace.ct` | `trace-portable.ct` | Notes                                                                       |
++| -------------- | --------------- | ---------- | ------------------- | --------------------------------------------------------------------------- |
++| linux-x86_64   | done            | done       | done                | Reference implementation                                                    |
++| macos-arm64    | done            | done       | done                | —                                                                           |
++| windows-x86_64 | done (.ps1)     | done       | done                | —                                                                           |
++| android-arm64  | done            | done       | done                | —                                                                           |
++| ios-arm64      | done            | done       | done                | —                                                                           |
++| linux-arm64    | done            | TODO       | TODO                | Script + CI workflow ready; traces pending first run on an ARM64 Linux host |
+ 
+ To regenerate a platform (example for Linux x86_64):
+ 
+--- prek exit: 1
+--- worktree changes left by the hooks (git status --porcelain):
+M  .github/scripts/provision-readers.sh
+A  .github/scripts/run-tool-tests.sh
+A  .github/scripts/test_run_tool_tests.sh
+M  .github/workflows/README.md
+M  .github/workflows/verify-recordings.yml
+ M FIXTURE_IDS.md
+ M README.md
+M  tools/meta-v6-to-v7/README.md
+=== END STEP P: exit=1 duration=0s end: 2026-12-12T08:36:02Z
+restored: HEAD 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032, clean: yes
+
+=== STEP C1: Test the recording counts
+$ bash .github/scripts/test_verify_all_recordings.sh
+start: 2026-12-12T08:36:02Z   HEAD at start: 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032   tree: 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2
+OK   every recording opens
+OK   a refused recording is counted failed
+OK   a listed refusal is counted skipped
+OK   a listed file that opens is counted failed
+OK   a listed file that is not committed is counted failed
+OK   a listed file refused otherwise is counted failed
+OK   an rr trace folder's metadata container is counted
+OK   a refused rr trace folder's metadata container is counted failed
+OK   --index counts the staged recordings
+OK   no recording prints zero counts and fails
+TEST-COUNTS: executed=10 passed=10 failed=0 skipped=0
+=== END STEP C1: exit=0 duration=1s end: 2026-12-12T08:36:03Z
+
+=== STEP C2: Test the tool-test counts, and that every test program runs
+$ bash .github/scripts/test_run_tool_tests.sh
+start: 2026-12-12T08:36:03Z   HEAD at start: 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032   tree: 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2
+OK   verify-recordings runs on pushes and pull requests and runs run-tool-tests.sh
+OK   every test program is run by verify-recordings or listed as manual-only with its reason
+OK   every program passes
+OK   every test program the repository holds is built and run against its scanner
+OK   a failed case is counted failed
+OK   a program that stops without a failed case adds a failed check
+OK   a program that reports no case is a failed check
+OK   a program that does not build is a failed check
+OK   a scanner that does not build fails its test
+OK   no argument is a usage error
+OK   a tools directory without the scanners is a usage error
+OK   a directory that is not nimcrypto is a usage error
+TEST-COUNTS: executed=12 passed=12 failed=0 skipped=0
+=== END STEP C2: exit=0 duration=1s end: 2026-12-12T08:36:04Z
+
+=== STEP C3: Set up Nix (uses: metacraft-labs/devops-modules/.github/setup-nix@dev) -- environment step
+In this container: Nix 2.34.6 via nix-daemon (store: daemon), substituter cache.nixos.org
+(the Attic substituter is unreachable). The github: inputs of the two reader flakes were placed in the
+store beforehand at their flake.lock narHash (the proxy refuses GitHub tarballs); the steps below run
+plain `nix develop` exactly as the scripts do.
+
+=== STEP C4: Provision the pinned readers and nimcrypto
+$ bash .github/scripts/provision-readers.sh "$CODETRACER_REF" ..
+start: 2026-12-12T08:36:04Z   HEAD at start: 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032   tree: 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2
+  codetracer-trace-format-nim @ b25932c0dd29de7e1a0895d35de2574dfb17cf09
+  codetracer-trace-format @ 977a7be0331f7c91f3bd98eb8df7e36847df7e42
+  nimcrypto @ 69eec0375dd146aede41f920c702c531bfe89c6b
+Pins written to /home/gate/ws/reader-pins.txt
+=== END STEP C4: exit=0 duration=3s end: 2026-12-12T08:36:07Z
+--- reader pins:
+codetracer=0880e30085d3ed1b408bf635c040f979d71fa897
+codetracer-trace-format-nim=b25932c0dd29de7e1a0895d35de2574dfb17cf09
+codetracer-trace-format=977a7be0331f7c91f3bd98eb8df7e36847df7e42
+nimcrypto=69eec0375dd146aede41f920c702c531bfe89c6b
+
+=== STEP C5: Build both readers and the checkers
+$ bash .github/scripts/build-verify-tools.sh ../ct-verify-tools ../codetracer-trace-format-nim ../codetracer-trace-format
+start: 2026-12-12T08:36:07Z   HEAD at start: 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032   tree: 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2
+/home/gate/ws/codetracer-trace-format-nim/src/codetracer_ctfs/live_page.nim(65, 13) Warning: imported and not used: 'widestrs' [UnusedImport]
+/home/gate/ws/codetracer-trace-format-nim/src/codetracer_trace_writer/record_chunk.nim(25, 27) Warning: imported and not used: 'types' [UnusedImport]
+/home/gate/ws/codetracer-trace-format-nim/src/codetracer_ct_print.nim(26, 43) Warning: imported and not used: 'base64' [UnusedImport]
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded utf8_iter v1.0.4
+  Downloaded strsim v0.11.1
+  Downloaded zstd v0.13.3
+  Downloaded zerofrom v0.1.7
+  Downloaded zmij v1.0.21
+  Downloaded zerovec-derive v0.11.3
+  Downloaded subtle v2.6.1
+  Downloaded utf8parse v0.2.2
+  Downloaded zerotrie v0.2.4
+  Downloaded zstd-safe v7.2.4
+  Downloaded synstructure v0.13.2
+  Downloaded zerofrom-derive v0.1.7
+  Downloaded yoke-derive v0.8.2
+  Downloaded zeroize v1.8.2
+  Downloaded version_check v0.9.5
+  Downloaded zeekstd v0.6.2
+  Downloaded yoke v0.8.2
+  Downloaded uuid v1.23.1
+  Downloaded webpki-roots v0.26.11
+  Downloaded tinystr v0.8.3
+  Downloaded time-macros v0.2.27
+  Downloaded urlencoding v2.1.3
+  Downloaded untrusted v0.9.0
+  Downloaded webpki-roots v1.0.7
+  Downloaded time-core v0.1.8
+  Downloaded unicode-ident v1.0.24
+  Downloaded writeable v0.6.3
+  Downloaded url v2.5.8
+  Downloaded zerovec v0.11.6
+  Downloaded ureq v2.12.1
+  Downloaded typenum v1.20.0
+  Downloaded time v0.3.47
+  Downloaded syn v2.0.117
+  Downloaded zstd-sys v2.0.16+zstd.1.5.7
+  Downloaded darling v0.23.0
+  Downloaded anstyle-parse v1.0.0
+  Downloaded adler2 v2.0.1
+  Downloaded icu_locale_core v2.2.0
+  Downloaded powerfmt v0.2.0
+  Downloaded block-buffer v0.10.4
+  Downloaded darling_core v0.23.0
+  Downloaded ident_case v1.0.1
+  Downloaded form_urlencoded v1.2.2
+  Downloaded heck v0.5.0
+  Downloaded generic-array v0.14.7
+  Downloaded dyn-clone v1.0.20
+  Downloaded itoa v1.0.18
+  Downloaded displaydoc v0.2.5
+  Downloaded schemars_derive v0.8.22
+  Downloaded rustls-pki-types v1.14.1
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded simd-adler32 v0.3.9
+  Downloaded percent-encoding v2.3.2
+  Downloaded serde_repr v0.1.20
+  Downloaded deranged v0.5.8
+  Downloaded icu_provider v2.2.0
+  Downloaded getrandom v0.4.2
+  Downloaded proc-macro2 v1.0.106
+  Downloaded shlex v1.3.0
+  Downloaded clap v4.6.0
+  Downloaded serde_with v3.18.0
+  Downloaded serde_derive v1.0.228
+  Downloaded serde_core v1.0.228
+  Downloaded ref-cast v1.0.25
+  Downloaded schemars v0.9.0
+  Downloaded sha2 v0.10.9
+  Downloaded smallvec v1.15.1
+  Downloaded schemars v0.8.22
+  Downloaded serde_with_macros v3.18.0
+  Downloaded schemars v1.2.1
+  Downloaded num-traits v0.2.19
+  Downloaded miniz_oxide v0.8.9
+  Downloaded serde_json v1.0.149
+  Downloaded icu_properties_data v2.2.0
+  Downloaded serde v1.0.228
+  Downloaded regex-syntax v0.8.10
+  Downloaded idna v1.1.0
+  Downloaded rustls v0.23.40
+  Downloaded icu_collections v2.2.0
+  Downloaded indexmap v2.14.0
+  Downloaded rustls-webpki v0.103.13
+  Downloaded regex v1.12.3
+  Downloaded once_cell v1.21.4
+  Downloaded icu_normalizer_data v2.2.0
+  Downloaded pkg-config v0.3.32
+  Downloaded memchr v2.8.0
+  Downloaded indexmap v1.9.3
+  Downloaded ring v0.17.14
+  Downloaded icu_normalizer v2.2.0
+  Downloaded serde_derive_internals v0.29.1
+  Downloaded litemap v0.8.2
+  Downloaded jobserver v0.1.34
+  Downloaded hashbrown v0.17.0
+  Downloaded iana-time-zone v0.1.65
+  Downloaded icu_properties v2.2.0
+  Downloaded digest v0.10.7
+  Downloaded chrono v0.4.44
+  Downloaded hex v0.4.3
+  Downloaded fscommon v0.1.1
+  Downloaded flate2 v1.1.9
+  Downloaded cpufeatures v0.2.17
+  Downloaded colorchoice v1.0.5
+  Downloaded aho-corasick v1.1.4
+  Downloaded ref-cast-impl v1.0.25
+  Downloaded quote v1.0.45
+  Downloaded potential_utf v0.1.5
+  Downloaded num-conv v0.2.1
+  Downloaded clap_builder v4.6.0
+  Downloaded base64 v0.22.1
+  Downloaded num-derive v0.4.2
+  Downloaded log v0.4.29
+  Downloaded is_terminal_polyfill v1.70.2
+  Downloaded idna_adapter v1.2.2
+  Downloaded hashbrown v0.12.3
+  Downloaded equivalent v1.0.2
+  Downloaded cbor4ii v1.2.2
+  Downloaded clap_lex v1.1.0
+  Downloaded capnpc v0.24.1
+  Downloaded regex-automata v0.4.14
+  Downloaded capnp v0.24.1
+  Downloaded getrandom v0.2.17
+  Downloaded crypto-common v0.1.7
+  Downloaded clap_derive v4.6.0
+  Downloaded cc v1.2.60
+  Downloaded libc v0.2.184
+  Downloaded find-msvc-tools v0.1.9
+  Downloaded crc32fast v1.5.0
+  Downloaded darling_macro v0.23.0
+  Downloaded cfg-if v1.0.4
+  Downloaded autocfg v1.5.0
+  Downloaded anstyle-query v1.1.5
+  Downloaded embedded-io v0.7.1
+  Downloaded anstyle v1.0.14
+  Downloaded anstream v1.0.0
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.45
+   Compiling libc v0.2.184
+   Compiling shlex v1.3.0
+   Compiling find-msvc-tools v0.1.9
+   Compiling stable_deref_trait v1.2.1
+   Compiling cfg-if v1.0.4
+   Compiling serde_core v1.0.228
+   Compiling syn v2.0.117
+   Compiling jobserver v0.1.34
+   Compiling cc v1.2.60
+   Compiling memchr v2.8.0
+   Compiling writeable v0.6.3
+   Compiling litemap v0.8.2
+   Compiling serde v1.0.228
+   Compiling zmij v1.0.21
+   Compiling utf8_iter v1.0.4
+   Compiling icu_normalizer_data v2.2.0
+   Compiling icu_properties_data v2.2.0
+   Compiling equivalent v1.0.2
+   Compiling serde_json v1.0.149
+   Compiling pkg-config v0.3.32
+   Compiling version_check v0.9.5
+   Compiling hashbrown v0.17.0
+   Compiling generic-array v0.14.7
+   Compiling zstd-sys v2.0.16+zstd.1.5.7
+   Compiling ring v0.17.14
+   Compiling zeroize v1.8.2
+   Compiling indexmap v2.14.0
+   Compiling itoa v1.0.18
+   Compiling strsim v0.11.1
+   Compiling ident_case v1.0.1
+   Compiling rustls-pki-types v1.14.1
+   Compiling synstructure v0.13.2
+   Compiling darling_core v0.23.0
+   Compiling zerofrom-derive v0.1.7
+   Compiling zerofrom v0.1.7
+   Compiling yoke-derive v0.8.2
+   Compiling yoke v0.8.2
+   Compiling zerovec-derive v0.11.3
+   Compiling displaydoc v0.2.5
+   Compiling zerotrie v0.2.4
+   Compiling serde_derive v1.0.228
+   Compiling zerovec v0.11.6
+   Compiling tinystr v0.8.3
+   Compiling icu_locale_core v2.2.0
+   Compiling potential_utf v0.1.5
+   Compiling icu_collections v2.2.0
+   Compiling icu_provider v2.2.0
+   Compiling smallvec v1.15.1
+   Compiling typenum v1.20.0
+   Compiling icu_normalizer v2.2.0
+   Compiling icu_properties v2.2.0
+   Compiling darling_macro v0.23.0
+   Compiling getrandom v0.2.17
+   Compiling getrandom v0.4.2
+   Compiling autocfg v1.5.0
+   Compiling zstd-safe v7.2.4
+   Compiling untrusted v0.9.0
+   Compiling crc32fast v1.5.0
+   Compiling num-traits v0.2.19
+   Compiling idna_adapter v1.2.2
+   Compiling darling v0.23.0
+   Compiling serde_derive_internals v0.29.1
+   Compiling schemars v0.8.22
+   Compiling log v0.4.29
+   Compiling percent-encoding v2.3.2
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.9
+   Compiling rustls v0.23.40
+   Compiling base64 v0.22.1
+   Compiling capnp v0.24.1
+   Compiling schemars_derive v0.8.22
+   Compiling miniz_oxide v0.8.9
+   Compiling capnpc v0.24.1
+   Compiling rustls-webpki v0.103.13
+   Compiling form_urlencoded v1.2.2
+   Compiling serde_with_macros v3.18.0
+   Compiling idna v1.1.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling webpki-roots v1.0.7
+   Compiling once_cell v1.21.4
+   Compiling dyn-clone v1.0.20
+   Compiling subtle v2.6.1
+   Compiling webpki-roots v0.26.11
+   Compiling digest v0.10.7
+   Compiling uuid v1.23.1
+   Compiling flate2 v1.1.9
+   Compiling url v2.5.8
+   Compiling serde_with v3.18.0
+   Compiling codetracer_trace_format_capnp v0.19.0 (/home/gate/ws/codetracer-trace-format/codetracer_trace_format_capnp)
+   Compiling serde_repr v0.1.20
+   Compiling num-derive v0.4.2
+   Compiling utf8parse v0.2.2
+   Compiling cpufeatures v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling codetracer_trace_types v0.19.0 (/home/gate/ws/codetracer-trace-format/codetracer_trace_types)
+   Compiling anstyle-parse v1.0.0
+   Compiling ureq v2.12.1
+   Compiling aho-corasick v1.1.4
+   Compiling anstyle v1.0.14
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling colorchoice v1.0.5
+   Compiling urlencoding v2.1.3
+   Compiling regex-syntax v0.8.10
+   Compiling anstyle-query v1.1.5
+   Compiling anstream v1.0.0
+   Compiling regex-automata v0.4.14
+   Compiling cbor4ii v1.2.2
+   Compiling heck v0.5.0
+   Compiling clap_lex v1.1.0
+   Compiling codetracer_trace_format_cbor_zstd v0.19.0 (/home/gate/ws/codetracer-trace-format/codetracer_trace_format_cbor_zstd)
+   Compiling clap_derive v4.6.0
+   Compiling clap_builder v4.6.0
+   Compiling regex v1.12.3
+   Compiling fscommon v0.1.1
+   Compiling trace_formatter v0.1.0 (/home/gate/ws/codetracer-trace-format/trace_formatter)
+   Compiling clap v4.6.0
+   Compiling zstd v0.13.3
+   Compiling zeekstd v0.6.2
+   Compiling codetracer_ctfs v0.1.0 (/home/gate/ws/codetracer-trace-format/codetracer_ctfs)
+   Compiling codetracer_trace_writer v0.19.0 (/home/gate/ws/codetracer-trace-format/codetracer_trace_writer)
+   Compiling codetracer_trace_reader v0.19.0 (/home/gate/ws/codetracer-trace-format/codetracer_trace_reader)
+   Compiling codetracer_trace_util v0.3.0 (/home/gate/ws/codetracer-trace-format/codetracer_trace_util)
+    Finished `release` profile [optimized] target(s) in 56.26s
+verify tools built in /home/gate/ws/ct-verify-tools:
+  ct-print            from /home/gate/ws/codetracer-trace-format-nim @ b25932c
+  codetracer_trace_util from /home/gate/ws/codetracer-trace-format @ 977a7be
+=== END STEP C5: exit=0 duration=74s end: 2026-12-12T08:37:21Z
+
+=== STEP C6: Build and run the scanner and converter tests
+$ bash .github/scripts/run-tool-tests.sh ../ct-verify-tools ../codetracer-trace-format-nim ../nimcrypto
+start: 2026-12-12T08:37:21Z   HEAD at start: 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032   tree: 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2
+== test_ct_credential_scan
+ok   clean
+ok   env-auth-header
+ok   compressed-member
+ok   straddles-block
+ok   fine-grained-pat
+ok   aws-key
+ok   private-key
+ok   x-access-token
+all 8 cases passed
+OK   test_ct_credential_scan: 8 passed
+== test_ct_member_names
+  ok   a container of storable names passes (rc 0)
+  ok   its member names are listed
+  ok   a member under a lossy key fails (rc 1)
+  ok   the lossy key is named: FAIL /tmp/test_ct_member_names_26062/bad.ct: 1 member(s) stored under a key that is no storable CTFS name: "cp.vdso\x00time" (key 0x5ABAF3DAA0C78B5D)
+  ok   one bad file among good ones fails the run
+  ok   a file that is no container is an error (rc 2)
+all checks passed
+OK   test_ct_member_names: 6 passed
+== test_ct_leak_scan
+ok   clean
+ok   home-ascii
+ok   split-frame
+ok   forbid
+ok   nim-source
+ok   c-source-not-allowed
+ok   nested-container
+ok   stale-block
+ok   pdb-injected-sources
+ok   pdb-headerblock--1
+ok   pdb-headerblock-0
+ok   pdb-headerblock-1
+ok   seam-split
+ok   nonascii-utf16
+ok   nonascii-utf8
+ok   email-ascii
+ok   email-utf16
+ok   email-allowed
+ok   container-in-frame
+ok   masked-path
+ok   not-a-container
+all 21 cases passed
+OK   test_ct_leak_scan: 21 passed
+== test_meta_v6_to_v7
+PASS a_v6_container_upgrades_to_the_current_writers_bytes
+PASS a_v7_container_is_refused
+PASS a_kind_version_6_does_not_assign_is_refused
+PASS a_native_bundle_with_a_partial_interning_set_is_refused
+PASS the_committed_fixtures_are_their_v6_recordings_with_one_byte_changed (4 fixtures)
+OK   test_meta_v6_to_v7: 5 passed
+built against codetracer-trace-format-nim @ b25932c and nimcrypto @ 69eec03
+TEST-COUNTS: executed=40 passed=40 failed=0 skipped=0
+=== END STEP C6: exit=0 duration=22s end: 2026-12-12T08:37:43Z
+
+=== STEP C7: Verify every committed recording with both readers
+$ bash .github/scripts/verify-all-recordings.sh \
+  ../ct-verify-tools/ct-print ../ct-verify-tools/ct-credential-scan \
+  ../ct-verify-tools/ct-member-names ../ct-verify-tools/codetracer_trace_util
+start: 2026-12-12T08:37:43Z   HEAD at start: 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032   tree: 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2
+OK   c/flow_test/trace.ct: rr trace folder metadata, opened by the Rust reader, no credentials
+OK   go/flow_test/trace.ct: rr trace folder metadata, opened by the Rust reader, no credentials
+OK   nim/flow_test/trace.ct: rr trace folder metadata, opened by the Rust reader, no credentials
+OK   rust/flow_test/trace.ct: rr trace folder metadata, opened by the Rust reader, no credentials
+OK   javascript/flow_test/trace.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=73728
+       members: OK   javascript/flow_test/trace.ct (17 members: "paths.dat" "paths.off" "funcs.dat" "funcs.off" "types.dat" "types.off" "varnames.dat" "varnames.off" "steps.dat" "steps.idx" "values.dat" "values.idx" "calls.dat" "calls.idx" "events.dat" "events.idx" "meta.dat")
+OK   mcr/android-arm64/trace-portable.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=2994176
+       members: OK   mcr/android-arm64/trace-portable.ct (16 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "t00000000001" "i00000000001" "cp0.mzd" "cp0.mzi" "cp0.regs" "cp0.tpidr" "cpidx.idx" "eventlog.dat" "eventlog.idx" "b/0001" "filemap.bin" "sidecars.bin")
+OK   mcr/android-arm64/trace.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=73728
+       members: OK   mcr/android-arm64/trace.ct (13 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "t00000000001" "i00000000001" "cp0.mzd" "cp0.mzi" "cp0.regs" "cp0.tpidr" "cpidx.idx" "eventlog.dat" "eventlog.idx")
+OK   mcr/ios-arm64/trace-portable.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=3280896
+       members: OK   mcr/ios-arm64/trace-portable.ct (16 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "t00000000001" "i00000000001" "cp0.mzd" "cp0.mzi" "cp0.regs" "cpidx.idx" "eventlog.dat" "eventlog.idx" "b/0001" "d/0001" "filemap.bin" "sidecars.bin")
+OK   mcr/ios-arm64/trace.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=258048
+       members: OK   mcr/ios-arm64/trace.ct (12 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "t00000000001" "i00000000001" "cp0.mzd" "cp0.mzi" "cp0.regs" "cpidx.idx" "eventlog.dat" "eventlog.idx")
+OK   mcr/linux-x86_64/trace-portable.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=2465792
+       members: OK   mcr/linux-x86_64/trace-portable.ct (35 members: "meta.dat" "platform.bin" "recordcfg" "guest.env" "debug.dat" "cp0.mzd" "cp0.mzi" "cp0.maps" "cp0.fsbase" "cp0.regs" "cp0.rtx" "cp0.ordinal" "t00000000000" "i00000000000" "t00000000003" "i00000000003" "t00000000002" "i00000000002" "t00000000001" "i00000000001" "rtx.final" "eventlog.dat" "eventlog.idx" "paths.dat" "paths.off" "funcs.dat" "funcs.off" "types.dat" "types.off" "varnames.dat" "varnames.off" "b/0001" "b/0002" "filemap.bin" "sidecars.bin")
+OK   mcr/linux-x86_64/trace.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=2174976
+       members: OK   mcr/linux-x86_64/trace.ct (32 members: "meta.dat" "platform.bin" "recordcfg" "guest.env" "debug.dat" "cp0.mzd" "cp0.mzi" "cp0.maps" "cp0.fsbase" "cp0.regs" "cp0.rtx" "cp0.ordinal" "t00000000000" "i00000000000" "t00000000003" "i00000000003" "t00000000002" "i00000000002" "t00000000001" "i00000000001" "rtx.final" "filemap.bin" "eventlog.dat" "eventlog.idx" "paths.dat" "paths.off" "funcs.dat" "funcs.off" "types.dat" "types.off" "varnames.dat" "varnames.off")
+OK   mcr/linux-x86_64/visual-gl-scene/trace.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=4407296
+       members: OK   mcr/linux-x86_64/visual-gl-scene/trace.ct (29 members: "meta.dat" "platform.bin" "recordcfg" "guest.env" "debug.dat" "t00000000000" "i00000000000" "cp0.mzd" "cp0.mzi" "cp0.maps" "cp0.fsbase" "cp0.regs" "cp0.rtx" "cp0.mxcsr" "cp0.ordinal" "t00000000003" "i00000000003" "t00000000002" "i00000000002" "t00000000001" "i00000000001" "rtx.final" "cpidx.idx" "cpdata.bin" "cpidxall.idx" "filemap.bin" "fdhigh" "eventlog.dat" "eventlog.idx")
+OK   mcr/macos-arm64/emulator/eme5/null_main.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=135168
+       members: OK   mcr/macos-arm64/emulator/eme5/null_main.ct (19 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "paths.dat" "paths.off" "funcs.dat" "funcs.off" "types.dat" "types.off" "varnames.dat" "varnames.off" "debug.dat" "cp0.regs" "cp0.mzd" "cp0.mzi" "t00000000000" "i00000000000" "filemap.bin")
+OK   mcr/macos-arm64/emulator/eme5/one_puts.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=159744
+       members: OK   mcr/macos-arm64/emulator/eme5/one_puts.ct (21 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "paths.dat" "paths.off" "funcs.dat" "funcs.off" "types.dat" "types.off" "varnames.dat" "varnames.off" "debug.dat" "cp0.regs" "cp0.mzd" "cp0.mzi" "t00000000000" "i00000000000" "filemap.bin" "eventlog.dat" "eventlog.idx")
+OK   mcr/macos-arm64/emulator/eme5_inject/one_write.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=12333056
+       members: OK   mcr/macos-arm64/emulator/eme5_inject/one_write.ct (16 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "t00000000000" "i00000000000" "tstart.regs" "tstart.mem" "tstart.sregs" "exe.macho" "dyld.macho" "filemap.bin" "tstart.stk" "tstart.comm" "eventlog.dat" "eventlog.idx")
+OK   mcr/macos-arm64/emulator/eme5_predyld/one_write.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=19496960
+       members: OK   mcr/macos-arm64/emulator/eme5_predyld/one_write.ct (20 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "t00000000000" "i00000000000" "tstart.regs" "tstart.mem" "tstart.sregs" "exe.macho" "dyld.macho" "filemap.bin" "tstart.pdyld" "tstart.cava" "tstart.cdata" "tstart.pmem" "tstart.stk" "tstart.comm" "eventlog.dat" "eventlog.idx")
+OK   mcr/macos-arm64/emulator/eme5_predyld_prestamp/one_write.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=19484672
+       members: OK   mcr/macos-arm64/emulator/eme5_predyld_prestamp/one_write.ct (18 members: "meta.dat" "platform.bin" "dsc.bin" "t00000000000" "tstart.regs" "tstart.mem" "tstart.sregs" "exe.macho" "dyld.macho" "filemap.bin" "tstart.pdyld" "tstart.cava" "tstart.cdata" "tstart.pmem" "tstart.stk" "tstart.comm" "eventlog.dat" "eventlog.idx")
+OK   mcr/macos-arm64/emulator/eme_m9c_2006/one_write.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=28938240
+       members: OK   mcr/macos-arm64/emulator/eme_m9c_2006/one_write.ct (22 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "t00000000000" "i00000000000" "tstart.regs" "tstart.mem" "tstart.sregs" "exe.macho" "dyld.macho" "filemap.bin" "tstart.pdyld" "tstart.cava" "tstart.cdata" "tstart.bpat" "tstart.pmem" "tstart.clos" "tstart.stk" "tstart.comm" "eventlog.dat" "eventlog.idx")
+OK   mcr/macos-arm64/emulator/eme_m9c_bigdylib/one_write.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=28930048
+       members: OK   mcr/macos-arm64/emulator/eme_m9c_bigdylib/one_write.ct (22 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "t00000000000" "i00000000000" "tstart.regs" "tstart.mem" "tstart.sregs" "exe.macho" "dyld.macho" "filemap.bin" "tstart.pdyld" "tstart.cava" "tstart.cdata" "tstart.bpat" "tstart.pmem" "tstart.clos" "tstart.stk" "tstart.comm" "eventlog.dat" "eventlog.idx")
+OK   mcr/macos-arm64/trace-portable.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=1503232
+       members: OK   mcr/macos-arm64/trace-portable.ct (22 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "t00000000000" "i00000000000" "t00000000001" "i00000000001" "t00000000002" "i00000000002" "t00000000003" "i00000000003" "cp0.mzd" "cp0.mzi" "cp0.regs" "cpidx.idx" "eventlog.dat" "eventlog.idx" "b/0001" "d/0001" "filemap.bin" "sidecars.bin")
+OK   mcr/macos-arm64/trace.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=348160
+       members: OK   mcr/macos-arm64/trace.ct (18 members: "meta.dat" "platform.bin" "recordcfg" "dsc.bin" "t00000000000" "i00000000000" "t00000000001" "i00000000001" "t00000000002" "i00000000002" "t00000000003" "i00000000003" "cp0.mzd" "cp0.mzi" "cp0.regs" "cpidx.idx" "eventlog.dat" "eventlog.idx")
+OK   mcr/windows-x86_64/trace-portable.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=16228352
+       members: OK   mcr/windows-x86_64/trace-portable.ct (41 members: "meta.dat" "platform.bin" "recordcfg" "bootfp.bin" "imgmap.bin" "debug.dat" "cp.cpuid.bin" "s0rtid.bin" "cp.entry.lay" "cp.entry.reg" "cp.entry.czd" "cp.entry.czi" "meta.json" "bootevt.bin" "kuservfy.bin" "bevt5a.bin" "dllvas.bin" "t00000000000" "i00000000000" "t00000000001" "i00000000001" "t00000000002" "i00000000002" "t00000000003" "i00000000003" "kuserend.bin" "kuserfld.bin" "imgplace.txt" "eventlog.dat" "eventlog.idx" "b/0001" "d/0001" "cppages.nzd" "cppages.nzi" "filemap.bin" "sidecars.bzd" "sidecars.bzi" "s0start.bzd" "s0start.bzi" "hostin.bzd" "hostin.bzi")
+OK   mcr/windows-x86_64/trace.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=8450048
+       members: OK   mcr/windows-x86_64/trace.ct (39 members: "meta.dat" "platform.bin" "recordcfg" "bootfp.bin" "imgmap.bin" "debug.dat" "cp.cpuid.bin" "s0rtid.bin" "cp.entry.lay" "cp.entry.reg" "cp.entry.czd" "cp.entry.czi" "meta.json" "bootevt.bin" "kuservfy.bin" "bevt5a.bin" "dllvas.bin" "t00000000000" "i00000000000" "t00000000001" "i00000000001" "t00000000002" "i00000000002" "t00000000003" "i00000000003" "kuserend.bin" "kuserfld.bin" "imgplace.txt" "eventlog.dat" "eventlog.idx" "cppages.nzd" "cppages.nzi" "filemap.bin" "sidecars.bzd" "sidecars.bzi" "s0start.bzd" "s0start.bzi" "hostin.bzd" "hostin.bzi")
+OK   python/flow_test/trace.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=73728
+       members: OK   python/flow_test/trace.ct (17 members: "paths.dat" "paths.off" "funcs.dat" "funcs.off" "types.dat" "types.off" "varnames.dat" "varnames.off" "steps.dat" "steps.idx" "values.dat" "values.idx" "calls.dat" "calls.idx" "events.dat" "events.idx" "meta.dat")
+OK   ruby/flow_test/trace.ct: container=5 meta.dat=7 ct-print=0 rust=0 credentials=none members=storable size=77824
+       members: OK   ruby/flow_test/trace.ct (18 members: "paths.dat" "paths.off" "funcs.dat" "funcs.off" "types.dat" "types.off" "varnames.dat" "varnames.off" "steps.dat" "steps.idx" "values.dat" "values.idx" "calls.dat" "calls.idx" "events.dat" "events.idx" "meta.dat" "step-map.ns")
+21 recordings checked with both readers; 4 rr trace folder metadata containers checked with the Rust reader; 0 listed as not yet readable
+TEST-COUNTS: executed=25 passed=25 failed=0 skipped=0
+=== END STEP C7: exit=0 duration=14s end: 2026-12-12T08:37:57Z
+
+################################################################
+=== GATE SUMMARY (2026-12-12T08:37:57Z)
+git rev-parse HEAD (at end): 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032   tree: 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2
+worktree clean at end: yes
+  P | pre-commit hooks: prek run --all-files, merge staged against base | exit=1 | 0s
+  C1 | Test the recording counts | exit=0 | 1s
+  C2 | Test the tool-test counts, and that every test program runs | exit=0 | 1s
+  C4 | Provision the pinned readers and nimcrypto | exit=0 | 3s
+  C5 | Build both readers and the checkers | exit=0 | 74s
+  C6 | Build and run the scanner and converter tests | exit=0 | 22s
+  C7 | Verify every committed recording with both readers | exit=0 | 14s
+steps run: 7 (P = the 7 pre-commit hooks in one prek run; C1 C2 C4 C5 C6 C7 = the 6 run: steps; C3 is the uses: Set up Nix step)
+################################################################
+
+################################################################
+=== INTEGRATOR NOTES (batch b-codetracer-example-recordings-1, lander cloud-land-5)
+################################################################
+base:        agents @ c6d317d291ec1cdb34e814f2ef3539c4fd76a943
+input:       claude/verify-recordings-test-coverage-1huhiy @ 0b9f345225cf06677c4e50d53a4a7212781067ae (reviewed head;
+             `git merge-base --is-ancestor` against origin/claude/verify-recordings-test-coverage-1huhiy: exit 0;
+             the branch tip has since moved to fe820aca1f80, which was NOT merged)
+merge:       git merge --no-ff --no-edit 0b9f345225cf06677c4e50d53a4a7212781067ae -> 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032 (clean, no conflict)
+TESTED TREE: 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2  (= 9e5ca99a^{tree}; recorded before this log was added)
+
+=== GATE DEFINITION (what the repository declares)
+No AGENTS.md, no Justfile and no flake.nix exist in this repository. The landing gate is:
+  (a) .pre-commit-config.yaml: 7 hooks -- check-added-large-files (--maxkb=1024), end-of-file-fixer,
+      editorconfig-checker, nixfmt, terraform-format (tofu fmt), verify-committed-recordings
+      (.github/scripts/pre-commit-verify-recordings.sh), prettier. No pre-push stage is configured.
+  (b) .github/workflows/verify-recordings.yml, job verify-recordings (the only workflow with push /
+      pull_request triggers): 2 uses: steps (Checkout, Set up Nix) and 6 run: steps
+      (C1 C2 C4 C5 C6 C7 above; C2 and C6 are added by this merge).
+  Every other workflow is workflow_dispatch-only fixture regeneration (see CI MATRIX LEGS).
+
+=== STEP ACCOUNTING
+Checks the gate defines: 13 (7 pre-commit hooks + 6 run: steps). Checks that ran: 13 of 13.
+  - P ran all 7 hooks in one `prek run --all-files` (exit 1). Per hook:
+      check-added-large-files  Passed  (saw the 2 files the merge adds; both under 1024 KB)
+      end-of-file-fixer        Passed
+      editorconfig-checker     Passed
+      nixfmt                   no files to check -- the tree tracks no *.nix file; nixfmt 1.2.0 was on PATH
+      terraform-format         no files to check -- the tree tracks no *.tf / *.tftest.hcl file; tofu 1.10.9 was on PATH
+      verify-committed-recordings  Passed (returns at once by design: the merge stages no *.ct and none of
+                               recordings-not-yet-readable.txt, verify-recordings.sh, verify-all-recordings.sh;
+                               the full two-reader verification of every recording is C7)
+      prettier                 FAILED -- pre-existing, identical at base (see BASE COMPARISON)
+  - C1 C2 C4 C5 C6 C7 ran: exit 0 each.
+  - uses: steps: Checkout = this copy at 9e5ca99a (clean); Set up Nix = C3 note (environment, not a check).
+Runner-level step count (as the summary above counts them): 7 of 7 (P, C1, C2, C4, C5, C6, C7).
+TEST-COUNTS lines: C1 executed=10 passed=10; C2 executed=12 passed=12; C6 executed=40 passed=40;
+C7 executed=25 passed=25 (skipped=0, failed=0 in all four).
+No test was skipped for being root or for not being root: every step ran as uid 30033 (gate).
+
+=== F2: HOW THE HOOKS SAW THE ADDED AND CHANGED FILES
+The merge is committed, so its index equals HEAD and a plain hook run would see an empty staged diff.
+Step P therefore ran `git reset --soft c6d317d2` first: HEAD = base, index = the merged tree (checked:
+`git write-tree` = 2b0f40c3, the merge tree), so `git diff --cached` was exactly the merge's 6 files
+(2 added: .github/scripts/run-tool-tests.sh, .github/scripts/test_run_tool_tests.sh). Then
+`prek run --all-files` ran every file-filtered hook over every in-scope file, and the two staged-diff
+hooks (check-added-large-files, verify-committed-recordings) read the merge's staged diff. Afterwards
+the copy was put back on 9e5ca99a with `git reset --hard` (hook edits discarded; they are printed above)
+and checked clean before C1.
+
+=== CI MATRIX LEGS (F1) -- every job / matrix leg the workflows define
+verify-recordings.yml (push + pull_request to dev, stable; workflow_dispatch):
+  verify-recordings  [self-hosted, nixos] x86_64-linux ............................. RUN (this container,
+                     x86_64 Linux, unprivileged user gate; Nix via nix-daemon, see ENVIRONMENT)
+regen-device-recordings.yml (workflow_dispatch only; records fixtures, commits nothing):
+  macos-arm64               [self-hosted, macos, arm64] ...................... NOT RUN: needs an Apple Silicon macOS runner
+  macos-arm64-member-names  [self-hosted, macos, arm64, nix-darwin] .......... NOT RUN: needs an Apple Silicon nix-darwin runner
+  macos-arm64-emulator      [self-hosted, macos, arm64] + SIP disabled ....... NOT RUN: needs a SIP-disabled Apple Silicon host
+  ios-arm64                 [self-hosted, macos, arm64] + Xcode/iOS simulator  NOT RUN: needs Xcode and an iOS simulator
+  windows-x86_64            [self-hosted, windows, x64, dev-env-ready] ....... NOT RUN: needs a Windows x64 host (VS Build Tools,
+                            DIY Nim); this leg also runs the manual-only .github/scripts/verify-windows-recordings.ps1
+  linux-x86_64              [self-hosted, linux, x64, bare-metal] ............ NOT RUN: needs CPUID faulting on a bare-metal host
+regen-mcr-android-arm64.yml: regen-mcr-android-arm64 [self-hosted, android] .. NOT RUN: needs an adb arm64 device + NDK
+regen-mcr-ios-arm64.yml:     regen-mcr-ios-arm64 [self-hosted, macos] ........ NOT RUN: needs Xcode + iOS simulator
+regen-mcr-linux-arm64.yml:   regen-mcr-linux-arm64 [self-hosted, nixos, aarch64-linux] NOT RUN: needs an aarch64 Linux host
+regen-mcr-linux-x86_64.yml:  regen-mcr-linux-x86_64 [self-hosted, nixos] ..... NOT RUN: regeneration with ct-mcr, CI token app
+regen-mcr-macos-arm64.yml:   regen-mcr-macos-arm64 [self-hosted, macos] ...... NOT RUN: needs an Apple Silicon macOS runner
+                             regen-mcr-macos-arm64-emulator [self-hosted, macos, sip-off] NOT RUN: needs a SIP-disabled host
+regen-rr-language-recordings.yml: regen-rr, matrix lang = rust, c, go, nim
+                             [self-hosted, nixos, x86-64-v2, bare-metal] ..... NOT RUN (4 legs): rr needs PMU counters on bare metal
+All NOT RUN legs are workflow_dispatch-only regeneration jobs (no push / pull_request trigger) that record
+new fixtures rather than check this tree; the merge changes none of their workflows or scripts
+(it changes provision-readers.sh, which only verify-recordings.yml runs).
+
+=== ENVIRONMENT (how this container stood in for the [self-hosted, nixos] runner)
+- Unprivileged: every step ran as user gate (uid 30033), in /home/gate/ws/codetracer-example-recordings,
+  a copy of the integrator checkout at 9e5ca99a (chowned to gate); each step in a login shell (bash -lc)
+  with PATH prefix /home/gate/tools/bin, then the step text under `bash --noprofile --norc -eo pipefail`
+  as GitHub Actions runs a `shell: bash` step, env CODETRACER_REF=agents (the job default).
+- SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt (the system bundle, which carries the egress proxy CA):
+  prek and its uv read only SSL_CERT_FILE, and the login profile sets it only for root, from a /root path.
+- Nix 2.34.6, multi-user store via nix-daemon (started by root), substituter cache.nixos.org (the Attic
+  substituter is unreachable). The egress proxy refuses GitHub tarballs (HTTP 403), so the github: inputs
+  that the two reader flakes' devShells evaluate were placed in the store beforehand: each repo fetched
+  over git at its flake.lock rev, its tree exported, its NAR hash checked equal to the flake.lock narHash,
+  and added as `source` -- the store path a locked, final github: input resolves to, so the scripts' plain
+  `nix develop` used it without a fetch. No flake.lock was changed and no --override-input was used by
+  any gate step. Inputs supplied (all narHash-verified):
+    metacraft-labs/nix-codetracer-toolchains@0578abe5bb10, @4ba350e61a09; metacraft-labs/devops-modules@e54418ad354c,
+    @c8ef41d446e2; metacraft-labs/nixos-modules@9fdbf289a176; hercules-ci/flake-parts@17c9d6cdfc60, @0678d8986be1,
+    @3107b77cd684, @f20dc5d9b802; cachix/git-hooks.nix@43b3c1ab9d40, @3cfd774b0a53, @8baab586afc9;
+    arnetheduck/nim-results@b319652e98a1; status-im/nim-stew@1a5d0b99209f; status-im/nim-unittest2@92e1c13dcfb6;
+    nim-lang/packages@254428a8f34f; nix-community/fenix@edd560269f0d; rust-lang/rust-analyzer@adbff8baedae.
+  The devShells were realised beforehand from the same pinned revisions (rooted at /root/devshell):
+    codetracer-trace-format-nim@b25932c0: nim 2.2.8 (built from source; not on cache.nixos.org), nimble 0.20.1, gcc 14.3.0
+    codetracer-trace-format@977a7be0:     cargo/rustc 1.92.0, capnp 1.2.0, nim 2.2.8
+- Pre-commit hook tools (`language: system`; the repository pins no version): prek 0.2.17,
+  editorconfig-checker 3.5.0, nixfmt 1.2.0, opentofu 1.10.9, prettier 3.6.2 -- all from the nixpkgs the reader
+  toolchains pin (NixOS/nixpkgs@687f05a9184c, via `nix build --inputs-from codetracer-trace-format-nim`),
+  substituted from cache.nixos.org. prek installed its own uv and the pre-commit-hooks v6.0.0 environment.
+- Reader pins (C4, from codetracer agents @ 0880e30085d3ed1b408bf635c040f979d71fa897's repro.lock):
+  codetracer-trace-format-nim b25932c0dd29, codetracer-trace-format 977a7be0331f, nimcrypto 69eec0375dd1.
+
+=== BASE COMPARISON
+Every failing step of the merged-tree run was re-run on the base tip c6d317d291ec (tree 51a4339a56e1), in a
+separate copy (/home/gate/ws-base), as user gate, with the same tools and the same step wrapper.
+step | merged | base | note
+P: pre-commit hook `prettier` | merged: FAIL | base: FAIL | IDENTICAL -- same hook, same 2 files (README.md,
+  FIXTURE_IDS.md; the merge changes neither), byte-identical "All changes made by hooks" diff (68 lines,
+  sha256 9f7062bd2e439c99a059655df5db73fe515c0a695eeb6b8b4e7ad48d458951dc on both runs) -> PRE-EXISTING.
+  The other 6 hooks: merged Passed/no-files exactly as at base.
+C1 C2 C4 C5 C6 C7 | merged: PASS | base: not re-run (no failure to compare) | --
+Triage, not a gate step: prettier 3.8.1 (/opt/node22, the container's other prettier) `--check` on the base
+tip also flags README.md and FIXTURE_IDS.md (exit 1), so the failure does not depend on the prettier version.
+
+--- base run log (verbatim):
+################################################################
+# base comparison, started 2026-12-12T08:38:42Z, runner uid=30033(gate) gid=30033(gate) groups=30033(gate)
+# git rev-parse HEAD (at start): c6d317d291ec1cdb34e814f2ef3539c4fd76a943   tree: 51a4339a56e11b06bfbe921e48ef80109184894f
+# worktree clean at start: yes
+################################################################
+
+=== BASE STEP P: pre-commit hooks: prek run --all-files, on the base tip
+$ 
+rc=0
+prek run --all-files --show-diff-on-failure --color never || rc=$?
+echo "--- prek exit: $rc"
+echo '--- worktree changes left by the hooks (git status --porcelain):'
+git status --porcelain
+exit $rc
+start: 2026-12-12T08:38:42Z   HEAD at start: c6d317d291ec1cdb34e814f2ef3539c4fd76a943   tree: 51a4339a56e11b06bfbe921e48ef80109184894f
+check for added large files...............................................Passed
+fix end of files..........................................................Passed
+editorconfig-checker......................................................Passed
+nixfmt................................................(no files to check)Skipped
+terraform-format......................................(no files to check)Skipped
+verify committed recordings with both trace readers.......................Passed
+prettier..................................................................Failed
+- hook id: prettier
+- files were modified by this hook
+  [warn] README.md
+  [warn] Code style issues fixed in the above file.
+  [warn] FIXTURE_IDS.md
+  [warn] Code style issues fixed in the above file.
+All changes made by hooks:
+diff --git a/FIXTURE_IDS.md b/FIXTURE_IDS.md
+index 90e713d..d862a4a 100644
+--- a/FIXTURE_IDS.md
++++ b/FIXTURE_IDS.md
+@@ -50,11 +50,11 @@ recordings.
+ | `mcr/linux-x86_64/visual-gl-scene/trace.ct` | `01a1e037-66be-7e27-9482-c0710f7aebf2` | `gl_scene` recorded by `ct-mcr record --interpose` under a scrubbed environment (`visual-gl-scene/regenerate.sh`), container v5 / `meta.dat` v7, its gfx stream beside it. The id is the one the recorder minted: interpose `record` has no `--recording-id`. codetracer's Visual Replay suites and their captured answers open it through the `examples/recordings` submodule. |
+ | `mcr/linux-arm64/trace.ct`                  | `019e3a35-2541-7a00-8aaa-43ff20020001` | **Pending first CI generation** — `mcr/linux-arm64/regenerate.sh` + `regen-mcr-linux-arm64.yml` exist; awaits a run on an aarch64 Linux host. Raw id embeds once the recorder gains v3 `meta.dat` (interpose `record` has no `--recording-id`).                                                                                                                                 |
+ | `mcr/linux-arm64/trace-portable.ct`         | `019e3a35-2541-7a00-8aaa-43ff20020002` | **Pending first CI generation** — pinned on the `ct-mcr export --portable --recording-id` step in `regenerate.sh`.                                                                                                                                                                                                                                                              |
+-| `mcr/macos-arm64/trace.ct`                  | `019e3a35-2542-7a00-8aaa-43ff20030001` | Real cooperative recording of `ct_fixture_prog` with its entry snapshot (Apple Silicon Mac, 2026-11-16). The raw id is minted by the recorder: `ct_recording_init` cannot pin it.                                                                                                                                                                                                                                                                                                                               |
++| `mcr/macos-arm64/trace.ct`                  | `019e3a35-2542-7a00-8aaa-43ff20030001` | Real cooperative recording of `ct_fixture_prog` with its entry snapshot (Apple Silicon Mac, 2026-11-16). The raw id is minted by the recorder: `ct_recording_init` cannot pin it.                                                                                                                                                                                               |
+ | `mcr/macos-arm64/trace-portable.ct`         | `019e3a35-2542-7a00-8aaa-43ff20030002` | Portable export of the macOS ARM64 raw trace.                                                                                                                                                                                                                                                                                                                                   |
+-| `mcr/ios-arm64/trace.ct`                    | `019e3a35-2543-7a00-8aaa-43ff20040001` | Real cooperative recording in an iOS 26.5 simulator, 7 events and the entry snapshot (2026-11-16). The raw id is minted by the recorder.                                                                                                                                                                                                                                                                                                                        |
++| `mcr/ios-arm64/trace.ct`                    | `019e3a35-2543-7a00-8aaa-43ff20040001` | Real cooperative recording in an iOS 26.5 simulator, 7 events and the entry snapshot (2026-11-16). The raw id is minted by the recorder.                                                                                                                                                                                                                                        |
+ | `mcr/ios-arm64/trace-portable.ct`           | `019e3a35-2543-7a00-8aaa-43ff20040002` | Portable export of the iOS ARM64 raw trace.                                                                                                                                                                                                                                                                                                                                     |
+-| `mcr/android-arm64/trace.ct`                | `019e3a35-2544-7a00-8aaa-43ff20050001` | Real cooperative recording on an arm64 Android emulator (android-34), 7 events and the entry snapshot (2026-11-16). The raw id is minted by the recorder.                                                                                                                                                                                                                                                                                                                       |
++| `mcr/android-arm64/trace.ct`                | `019e3a35-2544-7a00-8aaa-43ff20050001` | Real cooperative recording on an arm64 Android emulator (android-34), 7 events and the entry snapshot (2026-11-16). The raw id is minted by the recorder.                                                                                                                                                                                                                       |
+ | `mcr/android-arm64/trace-portable.ct`       | `019e3a35-2544-7a00-8aaa-43ff20050002` | Portable export of the Android ARM64 raw trace.                                                                                                                                                                                                                                                                                                                                 |
+ | `mcr/windows-x86_64/trace.ct`               | `019e3a35-2545-7a00-8aaa-43ff20060001` | Raw `ct-mcr record` trace (stage-0 bootstrap, global turns) under a cleared environment, container v5 / `meta.dat` v7 (recorded on a self-hosted Windows runner by `regen-device-recordings.yml`). The raw id is minted by the recorder.                                                                                                                                        |
+ | `mcr/windows-x86_64/trace-portable.ct`      | `019e3a35-2545-7a00-8aaa-43ff20060002` | Portable export of the windows-x86_64 raw trace; id pinned by `ct-mcr export --recording-id` in `regenerate.ps1`.                                                                                                                                                                                                                                                               |
+diff --git a/README.md b/README.md
+index d80418c..13db3ec 100644
+--- a/README.md
++++ b/README.md
+@@ -20,14 +20,14 @@ was produced by a real CodeTracer recorder over a real program.
+ 
+ ### MCR Recordings
+ 
+-| Platform       | Directory             | Device                            | Format       |
+-| -------------- | --------------------- | --------------------------------- | ------------ |
+-| macOS ARM64    | `mcr/macos-arm64/`    | Apple Silicon Mac (M1)            | `.ct` (CTFS) |
+-| Linux x86_64   | `mcr/linux-x86_64/`   | Linux AMD64 (ct-mcr interpose)    | `.ct` (CTFS) |
++| Platform       | Directory             | Device                              | Format       |
++| -------------- | --------------------- | ----------------------------------- | ------------ |
++| macOS ARM64    | `mcr/macos-arm64/`    | Apple Silicon Mac (M1)              | `.ct` (CTFS) |
++| Linux x86_64   | `mcr/linux-x86_64/`   | Linux AMD64 (ct-mcr interpose)      | `.ct` (CTFS) |
+ | Android ARM64  | `mcr/android-arm64/`  | arm64 Android emulator (android-34) | `.ct` (CTFS) |
+-| iOS ARM64      | `mcr/ios-arm64/`      | iOS 26.5 simulator                | `.ct` (CTFS) |
+-| Windows x86_64 | `mcr/windows-x86_64/` | Windows 11 x64 (ct-mcr interpose) | `.ct` (CTFS) |
+-| Linux ARM64    | `mcr/linux-arm64/`    | Linux ARM64 (ct-mcr interpose)    | `.ct` (CTFS) |
++| iOS ARM64      | `mcr/ios-arm64/`      | iOS 26.5 simulator                  | `.ct` (CTFS) |
++| Windows x86_64 | `mcr/windows-x86_64/` | Windows 11 x64 (ct-mcr interpose)   | `.ct` (CTFS) |
++| Linux ARM64    | `mcr/linux-arm64/`    | Linux ARM64 (ct-mcr interpose)      | `.ct` (CTFS) |
+ 
+ ### MCR emulator fixtures
+ 
+@@ -80,14 +80,14 @@ implementation.
+ Each platform recording needs a `regenerate.sh` (or `.ps1` on Windows)
+ that produces both `trace.ct` and `trace-portable.ct`. Status:
+ 
+-| Platform       | `regenerate.sh` | `trace.ct`       | `trace-portable.ct` | Notes                                                                       |
+-| -------------- | --------------- | ---------------- | ------------------- | --------------------------------------------------------------------------- |
+-| linux-x86_64   | done            | done             | done                | Reference implementation                                                    |
+-| macos-arm64    | done            | done             | done                | —                                                                           |
+-| windows-x86_64 | done (.ps1)     | done             | done                | —                                                                           |
+-| android-arm64  | done            | done             | done                | —                                                                           |
+-| ios-arm64      | done            | done             | done                | —                                                                           |
+-| linux-arm64    | done            | TODO             | TODO                | Script + CI workflow ready; traces pending first run on an ARM64 Linux host |
++| Platform       | `regenerate.sh` | `trace.ct` | `trace-portable.ct` | Notes                                                                       |
++| -------------- | --------------- | ---------- | ------------------- | --------------------------------------------------------------------------- |
++| linux-x86_64   | done            | done       | done                | Reference implementation                                                    |
++| macos-arm64    | done            | done       | done                | —                                                                           |
++| windows-x86_64 | done (.ps1)     | done       | done                | —                                                                           |
++| android-arm64  | done            | done       | done                | —                                                                           |
++| ios-arm64      | done            | done       | done                | —                                                                           |
++| linux-arm64    | done            | TODO       | TODO                | Script + CI workflow ready; traces pending first run on an ARM64 Linux host |
+ 
+ To regenerate a platform (example for Linux x86_64):
+ 
+--- prek exit: 1
+--- worktree changes left by the hooks (git status --porcelain):
+ M FIXTURE_IDS.md
+ M README.md
+=== END BASE STEP P: exit=1 duration=0s end: 2026-12-12T08:38:42Z
+restored: HEAD c6d317d291ec1cdb34e814f2ef3539c4fd76a943, clean: yes
+--- end of base run log
+################################################################
+=== RESULT: TESTED TREE 2b0f40c3bd0f956cea54158e8f2ff0d5b1cadab2 (merge 9e5ca99a1aba2e68f363dadf8bb5cfc1b5d04032); 13/13 gate checks ran: 10 pass, 2 had no file to check (nixfmt, terraform-format: the tree tracks no .nix/.tf/.tftest.hcl file), 1 FAIL (pre-commit hook prettier on README.md and FIXTURE_IDS.md), PRE-EXISTING: identical at base c6d317d291ec.
+################################################################
