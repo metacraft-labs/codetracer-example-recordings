@@ -3,14 +3,14 @@
   "program": "/tmp/ct-example-recordings-build/nim_flow_test",
   "args": [],
   "env": "",
-  "workdir": "/home/zahary/metacraft/codetracer-main/codetracer-rr-backend/codetracer-example-recordings",
+  "workdir": "/tmp/ct-example-recordings-build",
   "output": "",
   "sourceFolders": [
-    "/home/zahary/.cache/nim/nim_flow_test_d"
+    "/tmp/ct-example-recordings-build/cache/nim/nim_flow_test_d"
   ],
   "lowLevelFolder": "",
   "compileCommand": "",
-  "outputFolder": "/home/zahary/metacraft/codetracer-main/codetracer-rr-backend/codetracer-example-recordings/nim/flow_test",
+  "outputFolder": "/tmp/ct-example-recordings-build/out-nim",
   "date": "",
   "duration": "",
   "lang": 3,
@@ -21,7 +21,7 @@
   "archiveServerID": -1,
   "shellID": -1,
   "teamID": -1,
-  "rrPid": 3676435,
+  "rrPid": 800041,
   "exitCode": 0,
   "calltraceMode": 0,
   "downloadKey": "",

@@ -15,13 +15,22 @@ Pre-made `.ct` recording from a Windows x86_64 machine for DAP integration testi
 - **Threads:** 4 (the main thread and 3 workers, one event stream each)
 - **Format:** CTFS container version 5, `meta.dat` version 7
 - **Embedded binaries:** none in `trace.ct`; the program in `trace-portable.ct`
+- **Host inputs:** `trace-portable.ct` carries `hostin.bin`, the Windows
+  host inputs (system files by content hash, view residuals) of an emulator
+  replay that ran to the recorded exit, so it replays on any host
+- **START boundary:** both traces carry `s0start.bin`, the state the export's
+  emulator replay reached at the program's entry point (the system DLLs the
+  loader mapped by reference, the bytes the replay wrote, the emulator's
+  state), so a replay starts there instead of executing the recorder's
+  stage-0 runtime and the loader first: on Linux, `main` in under a minute
+  instead of many
 
 ## Files
 
 | File | Description |
 |------|-------------|
-| `trace.ct` | Raw CTFS container with event streams, recorded via `ct-mcr record`. Does NOT contain embedded binaries. Used by emulator unit tests. Its `recording_id` is minted by the recorder. |
-| `trace-portable.ct` | Portable export with the program embedded, created via `ct-mcr export --portable --recording-id 019e3a35-2545-7a00-8aaa-43ff20060002`. Used by browser GUI E2E tests. |
+| `trace.ct` | Raw CTFS container with event streams, recorded via `ct-mcr record` and rewritten with `ct-mcr export --no-portable-payload --system-files=reference` so that it, too, carries Windows system files by reference only. Does NOT contain embedded binaries. Used by emulator unit tests. Its `recording_id` is minted by the recorder. |
+| `trace-portable.ct` | Portable export with the program embedded, created via `ct-mcr export --portable --system-files=reference --recording-id 019e3a35-2545-7a00-8aaa-43ff20060002`. It carries Windows system files by reference only (content hashes and symbol-server keys, never their bytes; `ct-mcr trace audit-system-files` passes), so replaying it off Windows needs a Windows sysroot, Microsoft's symbol server or the private remote in codetracer-private-recordings. Used by browser GUI E2E tests. |
 | `binaries/ct_fixture_prog.exe` | x86_64 PE executable compiled from `programs/ct_fixture_prog.c` with `/Od /Zi` (MSVC, no optimizations, debug info). |
 | `source.c` | Symlink to `../../programs/ct_fixture_prog.c` (shared cross-platform source). |
 | `regenerate.ps1` | Script to rebuild the binary, record the trace, and export the portable trace. |

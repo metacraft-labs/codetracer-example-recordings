@@ -1,3 +1,34 @@
+eme5_inject/one_write.ct — RE-RECORDED 2026-11-16
+===================================================
+
+Recorded on m4 (Apple Silicon, SIP disabled) by
+codetracer-native-recorder 92f3a34c with the committed driver
+ct_cli/tests/record_macos_eme5_inject.nim (no founding stream).
+
+Event histogram: one_write.events.txt (10 events: evOsVmReclaimRing,
+evMemorySnapshot, evThreadStart, 3 lock pairs, evOsWrite).
+
+one_write.ct.head.json was removed with this recording: the current
+recorder writes no .head.json, and the one left here described the previous
+recording (eventCount 168).  Mentions of it below are historical.
+
+Replay, measured on m4 against native-recorder 92f3a34c (test_macos_inject_seed,
+test_macos_emulator_svc_dispatch, test_macos_emulator_merkle_emission):
+  * the not-havePredyldStream fallback path, as before;
+  * the same 6 svcs at the same PCs, in the same order, as the previous
+    recording: task_self_trap, mach_reply_port, thread_selfid,
+    platform_syscall, crossarch_trap, csrctl;
+  * the same stop: BSD #483 csrctl at 0x100014E04, declined (mrsUnhandledTrap);
+  * 192,673 instructions (192,927 before): -238 between platform_syscall and
+    crossarch_trap, -16 between crossarch_trap and csrctl;
+  * shared-cache base 0x18A370000 (from dsc.bin).
+
+==============================================================================
+EVERYTHING BELOW THIS LINE IS HISTORICAL.  It describes the recording this
+file was written for, which the 2026-11-16 re-recording replaced.  Its numbers
+(instruction counts, stop PCs, geids, counts, addresses) are NOT this file's.
+==============================================================================
+
 # eme5_inject/one_write — the FOUNDING-FREE inject fixture
 #
 # Victim: write(1,"one\n",4); return 0;  (programs/mcr_one_write.c — a direct

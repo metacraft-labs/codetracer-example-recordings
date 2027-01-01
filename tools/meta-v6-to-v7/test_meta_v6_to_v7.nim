@@ -20,11 +20,9 @@
 ## digest, so every member but `meta.dat`'s version is byte-identical to the
 ## version-6 recording, and it requires the upgrade of that image to give the
 ## committed file back.  A fixture re-recorded or regenerated later leaves
-## this table: `eme5/null_main.ct` and `eme5/one_puts.ct` are pinned by
-## `../ctfs-v4-to-v5/test_ctfs_v4_to_v5.nim` as the v4 -> v7 chain of their
-## kept originals, whose last step is this tool, and so is
-## `eme_m9c_2006/one_write.ct`, as its version-6 file here with one member
-## key renamed.
+## this table: the `eme5`, `eme5_inject`, `eme5_predyld` and `eme_m9c_2006`
+## emulator fixtures and the macOS and Windows platform traces were
+## re-recorded on 2026-11-16 and are written at the current version directly.
 
 when defined(nimPreviewSlimSystem):
   import std/[syncio, assertions]
@@ -64,18 +62,6 @@ const
       "b77546032bfeff400dea340c2ab22375e471e7054db765bc23581d3b8e47e8c8"),
     ("mcr/linux-x86_64/trace.ct",
       "e29225486db5b773197f9d77d93f4dc07a96a0fccf7354b7b7a86d3ca5bce721"),
-    ("mcr/macos-arm64/emulator/eme5_inject/one_write.ct",
-      "ff799913b7a1579499ceedadaeea6be7d15f4a122f64dd19b41f1f28546f3c56"),
-    ("mcr/macos-arm64/emulator/eme5_predyld/one_write.ct",
-      "ad326ac2e234a4f68f40ca6c6a2f1936f9557a0cd8fd2b7a9d6b565ac4745a9e"),
-    ("mcr/macos-arm64/trace-portable.ct",
-      "97cd0033fd4ac896b1311e5c9c7be46c15a4fa53232407faabbf0e6b566a3fb7"),
-    ("mcr/macos-arm64/trace.ct",
-      "7cfb12edc051e64f4ae562fa41046a1c2e71efe56814627f93c5fac1ccaaa0e9"),
-    ("mcr/windows-x86_64/trace-portable.ct",
-      "95e9bb0dc535e097c72df1e0a7e851da0b26707ee0e731a80c306f2e8b2e9917"),
-    ("mcr/windows-x86_64/trace.ct",
-      "bae4ae5d956a21d63845e28a3e29f8e434a2f8699a962a5fb9b3fe8f795db272"),
     ("ruby/flow_test/trace.ct",
       "2e5de98a8160667c98649bd6d5dc770c9e2ec2cb5c8d5b606c5e167edfd13117"),
   ]

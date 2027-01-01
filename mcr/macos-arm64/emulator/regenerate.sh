@@ -76,6 +76,13 @@ regen_one() {
 		CT_REC_FIXTURE_NAME=eme_m9c_bigdylib \
 			run_driver eme_m9c_bigdylib ct_cli/tests/record_macos_eme_m9c_2006.nim
 		;;
+	eme5_predyld_prestamp)
+		# DERIVED, not recorded: eme5_predyld with its recordcfg dropped and its
+		# founding SP stamps zeroed.  Re-derive whenever eme5_predyld moves.
+		echo ">>> eme5_predyld_prestamp — derived from eme5_predyld"
+		bash "$SCRIPT_DIR/eme5_predyld_prestamp/derive.sh"
+		echo ""
+		;;
 	eme5)
 		# Recorded with the plain interpose recorder:
 		#   ct_cli record -o <out>.ct -- <victim>
@@ -98,7 +105,7 @@ regen_one() {
 		;;
 	*)
 		echo "ERROR: unknown fixture '$1'." >&2
-		echo "       Known: eme5 eme5_inject eme5_predyld" >&2
+		echo "       Known: eme5 eme5_inject eme5_predyld eme5_predyld_prestamp" >&2
 		echo "              eme_m9c_2006 eme_m9c_bigdylib  (retired: eme_ete_2006)" >&2
 		exit 1
 		;;
@@ -111,6 +118,7 @@ else
 	# Every fixture that HAS a committed driver.
 	regen_one eme5_inject
 	regen_one eme5_predyld
+	regen_one eme5_predyld_prestamp
 	regen_one eme_m9c_2006
 	regen_one eme_m9c_bigdylib
 	echo "NOTE: eme5 was skipped — it has no committed driver. Name it"

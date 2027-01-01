@@ -245,11 +245,18 @@ member under a storable name. The readers are built from the
 `codetracer-trace-format-nim` and `codetracer-trace-format` revisions that
 codetracer's `repro.lock` pins (`provision-readers.sh`,
 `build-verify-tools.sh`). The files listed in
-`.github/recordings-not-yet-readable.txt` (the container-v3 Android and iOS
-recordings, and the version-4 converter inputs under
-`tools/ctfs-v4-to-v5/testdata/`) must instead be refused by both readers for
-their container version. A listed file that opens fails the check until its
+`.github/recordings-not-yet-readable.txt` (none at present) must instead be
+refused by both readers for their container version. A listed file that opens fails the check until its
 line is removed.
+
+The script ends with a counter line that CI test audits read,
+`TEST-COUNTS: executed=N passed=N failed=N skipped=N`. Each recording checked
+is one executed check, passed or failed. A listed file that both readers
+refuse as listed is counted as skipped, on a `SKIP:` line with its reason. A
+listed file that opens, is refused for another reason, or is not committed is
+counted as failed. Before it, the job runs `test_verify_all_recordings.sh`,
+which checks those counts against stand-in readers and prints its own
+`TEST-COUNTS:` line for its cases.
 
 The check uses both readers because a check through one reader passes
 whatever that reader accepts. Two converted `eme5` fixtures carried

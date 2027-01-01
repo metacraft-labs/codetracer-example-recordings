@@ -399,6 +399,118 @@ proc scanSourceText(scan: var Scan, rules: Rules, data: openArray[byte],
                  "a line starting `" & m.text.strip & "`",
                  where & " @" & $p & " (" & $(e - p) & " chars)")
 
+proc pdbInjectedSourceCount(raw: string, base: int, whyOut: var string): int =
+  ## How many source files the MSF 7.00 PDB at `base` injects: the entry count
+  ## of its `/src/headerblock` table, or of its `/src/files/*` streams if that
+  ## is larger. MSVC's linker writes the table even when it injects nothing,
+  ## so its name alone says nothing. -1 when the file cannot be walked; the
+  ## caller refuses that, as it did before it could read the table, and
+  ## `whyOut` says which structure did not fit.
+  var why = ""
+  defer: whyOut = why
+  proc u32(at: int): int64 =
+    if at < 0 or at + 4 > raw.len: return -1
+    int64(uint8(raw[at])) or (int64(uint8(raw[at + 1])) shl 8) or
+      (int64(uint8(raw[at + 2])) shl 16) or (int64(uint8(raw[at + 3])) shl 24)
+  let bs = u32(base + 32)
+  let dirBytes = u32(base + 44)
+  let mapAddr = u32(base + 52)
+  if bs notin [512'i64, 1024, 2048, 4096] or dirBytes <= 0 or mapAddr < 0:
+    why = "superblock: block size " & $bs & ", directory " & $dirBytes &
+          " bytes, map at block " & $mapAddr
+    return -1
+  proc blocksOf(n: int64): int64 = (n + bs - 1) div bs
+  var dir = ""
+  for i in 0'i64 ..< blocksOf(dirBytes):
+    let blk = u32(int(base + mapAddr * bs + i * 4))
+    let at = int(base + blk * bs)
+    if blk < 0 or at + int(bs) > raw.len:
+      why = "directory block " & $blk & " past the " & $(raw.len - base) & " bytes held"
+      return -1
+    dir.add(raw[at ..< at + int(bs)])
+  dir.setLen(int(dirBytes))
+  proc d32(at: int): int64 =
+    if at < 0 or at + 4 > dir.len: return -1
+    int64(uint8(dir[at])) or (int64(uint8(dir[at + 1])) shl 8) or
+      (int64(uint8(dir[at + 2])) shl 16) or (int64(uint8(dir[at + 3])) shl 24)
+  let streams = d32(0)
+  if streams < 2 or 4 + streams * 4 > dir.len:
+    why = "directory: " & $streams & " streams in " & $dir.len & " bytes"
+    return -1
+  var sizes, firsts: seq[int64]
+  var cursor = 4 + streams * 4
+  for i in 0'i64 ..< streams:
+    var size = d32(int(4 + i * 4))
+    if size == 0xFFFF_FFFF'i64: size = 0
+    sizes.add size
+    firsts.add cursor
+    cursor += blocksOf(size) * 4
+  if cursor > dir.len:
+    why = "directory: block lists end at " & $cursor & " of " & $dir.len
+    return -1
+  proc stream(i: int64): string =
+    if i < 0 or i >= streams: return ""
+    for b in 0'i64 ..< blocksOf(sizes[i]):
+      let blk = d32(int(firsts[i] + b * 4))
+      let at = int(base + blk * bs)
+      if blk < 0 or at + int(bs) > raw.len:
+        why = "stream " & $i & ": block " & $blk & " past the " &
+              $(raw.len - base) & " bytes held"
+        return ""
+      result.add(raw[at ..< at + int(bs)])
+    result.setLen(int(sizes[i]))
+  proc s32(s: string, at: int): int64 =
+    if at < 0 or at + 4 > s.len: return -1
+    int64(uint8(s[at])) or (int64(uint8(s[at + 1])) shl 8) or
+      (int64(uint8(s[at + 2])) shl 16) or (int64(uint8(s[at + 3])) shl 24)
+  # PDB info stream: version, signature, age, GUID, then the named-stream map
+  # (string buffer, then a hash table of present (name offset, stream) pairs).
+  let info = stream(1)
+  let strLen = s32(info, 28)
+  if strLen < 0:
+    why = "info stream: " & $info.len & " bytes, no name buffer"
+    return -1
+  let names = 32
+  var at = names + int(strLen)
+  let present = s32(info, at)
+  if present < 0:
+    why = "info stream: no name table after " & $strLen & " name bytes"
+    return -1
+  at += 8
+  for _ in 0 .. 1: # present and deleted bit vectors
+    let words = s32(info, at)
+    if words < 0:
+      why = "info stream: bit vector at " & $at & " of " & $info.len
+      return -1
+    at += 4 + int(words) * 4
+  var headerStream = -1'i64
+  var files = 0
+  for _ in 0'i64 ..< present:
+    let key = s32(info, at)
+    let value = s32(info, at + 4)
+    if key < 0 or value < 0 or key >= strLen:
+      why = "info stream: name entry (" & $key & ", " & $value & ") of " & $strLen
+      return -1
+    at += 8
+    var e = names + int(key)
+    while e < names + int(strLen) and info[e] != '\0': inc e
+    let name = info[names + int(key) ..< e]
+    if name == "/src/headerblock": headerStream = value
+    elif name.startsWith("/src/files/"): inc files
+  if headerStream < 0:
+    if files > 0: return files
+    why = "no /src/headerblock in the named-stream map"
+    return -1
+  # MSVC's linker names the stream and leaves it empty when it injects
+  # nothing. Otherwise a 64-byte SrcHeaderBlockHeader precedes the hash table
+  # whose entry count is read here.
+  if sizes[headerStream] == 0: return files
+  let count = s32(stream(headerStream), 64)
+  if count < 0:
+    why = "header-block stream " & $headerStream & ": " & $sizes[headerStream] & " bytes"
+    return -1
+  max(int(count), files)
+
 proc scanPdb(scan: var Scan, data: openArray[byte], folded: string,
              where: string) =
   let raw = toStr(data)
@@ -411,9 +523,17 @@ proc scanPdb(scan: var Scan, data: openArray[byte], folded: string,
   for p in findAll(raw, MsfMagic):
     scan.add(sevReport, "embedded PDB (MSF 7.00)", "at " & $p, where)
     if raw.find("/src/headerblock", p) >= 0:
-      scan.add(sevRefuse, "pdb-sources",
-               "embedded PDB carries injected source files (/src/headerblock)",
-               where)
+      var why = ""
+      let injected = pdbInjectedSourceCount(raw, p, why)
+      if injected == 0:
+        scan.add(sevReport, "embedded PDB injected-source table",
+                 "present and empty", where)
+      else:
+        let what = if injected < 0: "an injected-source table this tool " &
+                                    "could not read (/src/headerblock; " & why & ")"
+                   else: $injected & " injected source file(s)"
+        scan.add(sevRefuse, "pdb-sources", "embedded PDB carries " & what,
+                 where)
 
 proc scanSourcePaths(scan: var Scan, data: openArray[byte], folded: string) =
   const PathChars = {'A' .. 'Z', 'a' .. 'z', '0' .. '9', '_', '-', '.', '/',
@@ -450,6 +570,24 @@ proc scanSourcePaths(scan: var Scan, data: openArray[byte], folded: string) =
             path[^suffix.len .. ^1] != suffix:
           continue
         scan.sourcePaths.inc(path)
+
+proc isCountingTable(data: openArray[byte], s, e: int): bool =
+  ## A match inside a run of bytes that count up with a short period (a
+  ## lookup table, a counter-filled buffer, a pattern a test wrote) is not an
+  ## address anybody has: `...sr?ts@utA.vuBwvCxw...` steps by one every
+  ## third byte.  True when, over the match and 24 bytes either side, at
+  ## least 80% of the bytes at some period 1..4 are one more than the byte
+  ## one period back.
+  let a = max(0, s - 24)
+  let b = min(data.len, e + 24)
+  for period in 1 .. 4:
+    var steps, total = 0
+    for k in a + period ..< b:
+      inc total
+      if int(data[k]) - int(data[k - period]) == 1: inc steps
+    if total >= 16 and steps * 5 >= total * 4:
+      return true
+  false
 
 proc scanEmails(scan: var Scan, rules: Rules, data: openArray[byte],
                 folded, where: string) =
@@ -495,6 +633,10 @@ proc scanEmails(scan: var Scan, rules: Rules, data: openArray[byte],
       if not scan.crosses(s, e): continue
       let enc = if width == 1: "ascii" else: "utf16le"
       let address = local & "@" & domain
+      if isCountingTable(data, s, e):
+        scan.add(sevReport, "counting-table bytes shaped like an e-mail",
+                 redactName(address), where & " " & enc)
+        continue
       if address.toLowerAscii in rules.allowedEmails:
         scan.add(sevReport, "e-mail allowed", address, where & " " & enc)
       else:

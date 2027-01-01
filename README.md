@@ -10,11 +10,11 @@ was produced by a real CodeTracer recorder over a real program.
 
 | Language   | Directory               | Recorder                            | Trace Format        |
 | ---------- | ----------------------- | ----------------------------------- | ------------------- |
-| Rust       | `rust/flow_test/`       | `ct-rr-support` (RR)                | RR trace + metadata |
-| C          | `c/flow_test/`          | `ct-rr-support` (RR)                | RR trace + metadata |
-| Go         | `go/flow_test/`         | `ct-rr-support` (RR)                | RR trace + metadata |
-| Nim        | `nim/flow_test/`        | `ct-rr-support` (RR)                | RR trace + metadata |
-| Python     | `python/flow_test/`     | `codetracer-python-recorder`        | CBOR+zstd binary    |
+| Rust       | `rust/flow_test/`       | `ct-native-replay record` (RR)      | RR trace + metadata |
+| C          | `c/flow_test/`          | `ct-native-replay record` (RR)      | RR trace + metadata |
+| Go         | `go/flow_test/`         | `ct-native-replay record` (RR)      | RR trace + metadata |
+| Nim        | `nim/flow_test/`        | `ct-native-replay record` (RR)      | RR trace + metadata |
+| Python     | `python/flow_test/`     | `codetracer-python-recorder`        | CTFS container      |
 | Ruby       | `ruby/flow_test/`       | `codetracer-ruby-recorder` (native) | CTFS container      |
 | JavaScript | `javascript/flow_test/` | `codetracer-js-recorder`            | CTFS container      |
 
@@ -24,8 +24,8 @@ was produced by a real CodeTracer recorder over a real program.
 | -------------- | --------------------- | --------------------------------- | ------------ |
 | macOS ARM64    | `mcr/macos-arm64/`    | Apple Silicon Mac (M1)            | `.ct` (CTFS) |
 | Linux x86_64   | `mcr/linux-x86_64/`   | Linux AMD64 (ct-mcr interpose)    | `.ct` (CTFS) |
-| Android ARM64  | `mcr/android-arm64/`  | Samsung Galaxy S24 Ultra          | `.ct` (CTFS) |
-| iOS ARM64      | `mcr/ios-arm64/`      | iPhone 17 Pro simulator           | `.ct` (CTFS) |
+| Android ARM64  | `mcr/android-arm64/`  | arm64 Android emulator (android-34) | `.ct` (CTFS) |
+| iOS ARM64      | `mcr/ios-arm64/`      | iOS 26.5 simulator                | `.ct` (CTFS) |
 | Windows x86_64 | `mcr/windows-x86_64/` | Windows 11 x64 (ct-mcr interpose) | `.ct` (CTFS) |
 | Linux ARM64    | `mcr/linux-arm64/`    | Linux ARM64 (ct-mcr interpose)    | `.ct` (CTFS) |
 
@@ -83,7 +83,7 @@ that produces both `trace.ct` and `trace-portable.ct`. Status:
 | Platform       | `regenerate.sh` | `trace.ct`       | `trace-portable.ct` | Notes                                                                       |
 | -------------- | --------------- | ---------------- | ------------------- | --------------------------------------------------------------------------- |
 | linux-x86_64   | done            | done             | done                | Reference implementation                                                    |
-| macos-arm64    | done            | done (synthetic) | done                | —                                                                           |
+| macos-arm64    | done            | done             | done                | —                                                                           |
 | windows-x86_64 | done (.ps1)     | done             | done                | —                                                                           |
 | android-arm64  | done            | done             | done                | —                                                                           |
 | ios-arm64      | done            | done             | done                | —                                                                           |
@@ -111,7 +111,6 @@ All standard test programs compute the same values: `calculate_sum(10, 32)` = 48
 The `programs/` directory contains source programs used to create recordings:
 
 - `programs/ct_fixture_prog.c` — shared cross-platform C source for MCR platform recordings using local recording (uses `#ifdef _WIN32` for platform-specific I/O and threading)
-- `programs/ctsp_client.c` — shared CTSP network client source for MCR mobile recordings (Android, iOS)
 - `programs/python_flow_test.py` — Python flow test
 - `programs/ruby_flow_test.rb` — Ruby flow test
 - `programs/javascript_flow_test.js` — JavaScript flow test
@@ -123,27 +122,30 @@ The RR-based recordings (Rust, C, Go, Nim) use test programs from the
 
 #### RR recordings (Rust, C, Go, Nim)
 
-Each RR recording was built and recorded using `ct-rr-support` from the
-`codetracer-rr-backend` repo:
+Each RR recording is made by its own `<lang>/flow_test/regenerate.sh`, with
+`ct-native-replay build` and `ct-native-replay record` from the codetracer dev
+shell. A recording keeps the paths it was made from, and rr captures the
+program's environment, so every script builds and records under the neutral
+`/tmp/ct-example-recordings-build`, with a cleared environment and `HOME`
+inside it. Go records in a bubblewrap sandbox as well: its runtime reads the
+host's mount table at start.
 
 ```bash
-# Build (from codetracer repo root, in nix dev shell)
-ct-rr-support build src/db-backend/test-programs/rust/rust_flow_test.rs /tmp/rust_flow_test
-ct-rr-support build src/db-backend/test-programs/c/c_flow_test.c /tmp/c_flow_test
-ct-rr-support build src/db-backend/test-programs/go/go_flow_program.go /tmp/go_flow_program
-ct-rr-support build src/db-backend/test-programs/nim/nim_flow_test.nim /tmp/nim_flow_test
-
-# Record
-ct-rr-support record -o rust/flow_test /tmp/rust_flow_test
-ct-rr-support record -o c/flow_test /tmp/c_flow_test
-ct-rr-support record -o go/flow_test /tmp/go_flow_program
-ct-rr-support record -o nim/flow_test /tmp/nim_flow_test
+# From this repo's root, with codetracer beside it:
+for lang in c rust go nim; do direnv exec ../codetracer bash $lang/flow_test/regenerate.sh; done
 ```
 
 #### Python recording
 
+The recorder writes one CTFS container; it is committed as `trace.ct`:
+
 ```bash
-codetracer-python-recorder --trace-dir python/flow_test --format binary programs/python_flow_test.py
+B=/tmp/ct-example-recordings-build; mkdir -p "$B/home" "$B/tmp"
+cp programs/python_flow_test.py "$B/"
+(cd "$B" && env -i PATH="$(dirname "$(command -v codetracer-python-recorder)"):/usr/bin:/bin" \
+   HOME="$B/home" TMPDIR="$B/tmp" LANG=C TZ=UTC \
+   codetracer-python-recorder --out-dir "$B/out-python" "$B/python_flow_test.py")
+cp "$B/out-python/python_flow_test.ct" python/flow_test/trace.ct
 ```
 
 #### Ruby and JavaScript recordings
@@ -190,19 +192,22 @@ direnv exec ../codetracer bash mcr/linux-x86_64/regenerate.sh
 For macOS ARM64:
 
 ```bash
-direnv exec ../codetracer bash mcr/macos-arm64/regenerate.sh
+# In the codetracer-native-recorder dev shell, from a scratch copy of this repo:
+bash mcr/macos-arm64/regenerate.sh
 ```
 
-For Android ARM64 (requires connected phone):
+For Android ARM64 (an Apple Silicon Mac; it boots an arm64 emulator):
 
 ```bash
-direnv exec ../codetracer bash mcr/android-arm64/regenerate.sh
+(cd ../codetracer-native-recorder &&
+  nix develop --command bash ../codetracer-example-recordings/mcr/android-arm64/regenerate.sh)
 ```
 
-For iOS ARM64 (requires Xcode with iOS simulator):
+For iOS ARM64 (macOS with Xcode and an iOS simulator runtime):
 
 ```bash
-direnv exec ../codetracer bash mcr/ios-arm64/regenerate.sh
+(cd ../codetracer-native-recorder &&
+  nix develop --command bash ../codetracer-example-recordings/mcr/ios-arm64/regenerate.sh)
 ```
 
 For Linux ARM64 (must be run on an ARM64 host):
@@ -228,7 +233,8 @@ Each RR recording follows the standard CodeTracer trace folder layout:
 <lang>/flow_test/
   rr/                        # RR trace data (packed for portability)
   files/                     # Copied source files (absolute paths mirrored)
-  trace_db_metadata.json     # Extended metadata from ct-rr-support
+  trace.ct                   # The trace's metadata container
+  trace_db_metadata.json     # Extended metadata from ct-native-replay
   trace_paths.json           # Source file paths from DWARF
   symbols.json               # Extracted symbols
 ```

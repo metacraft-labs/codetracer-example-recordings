@@ -20,6 +20,7 @@ Pre-made `.ct` recording from a Linux x86_64 machine.
 | `binaries/ct_fixture_prog` | x86_64 ELF executable compiled with `-g -O0`. |
 | `source.c` | Symlink to `../../programs/ct_fixture_prog.c`. |
 | `regenerate.sh` | Script to rebuild binary, record trace, and export portable version. |
+| `visual-gl-scene/` | A second, separate recording: `gl_scene`'s graphics, which codetracer's Visual Replay suites open. See its README. |
 
 ## What the program does
 

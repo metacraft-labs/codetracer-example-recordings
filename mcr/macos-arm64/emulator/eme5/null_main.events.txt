@@ -1,5 +1,6 @@
-evSyncLockAcquireSuccess 92
-evSyncLockRelease 92
 evThreadStart 1
-evThreadEnd 1
+evOsVmReclaimRing 1
 evMemorySnapshot 1
+evSyncLockAcquireSuccess 12
+evSyncLockRelease 12
+evThreadEnd 1

@@ -1,3 +1,48 @@
+eme5_predyld/one_write.ct — RE-RECORDED 2026-11-16
+====================================================
+
+Recorded on m4 (Apple Silicon, SIP disabled) by
+codetracer-native-recorder 92f3a34c with the committed driver
+ct_cli/tests/record_macos_eme5_predyld.nim (CT_STAGE0_INCHILD_SETUP=1).
+
+Event histogram: one_write.events.txt.  1952 evOsPredyldSyscall founders
+(2044 before), all SP-stamped, plus 15 evCpuNondeterministic reads
+interleaved with them; founders at geids 2..2055, 1950 before evThreadStart
+and 2 after it, all before the program's evOsWrite (geid 2056).  The trace now
+carries `recordcfg`, `dyld.macho`, `filemap.bin` and a seekable `i00000000000`
+index beside `t00000000000`.
+
+Against the previous recording every founding selector's count is the same
+except mach_vm_allocate (-10, 51 -> 5) and mach_vm_deallocate (-12, 55 -> 9):
+the previous recording had 46 single-page allocate/deallocate pairs at events
+1950-2041, after the replay's terminus; this one does not.
+
+one_write.ct.head.json was removed with this recording: the current
+recorder writes no .head.json, and the one left here described the previous
+recording (eventCount 2052).  Mentions of it below are historical.
+
+Replay, measured on m4 against native-recorder 92f3a34c
+(test_macos_founding_served_replay, test_macos_predyld_events_in_stream):
+  * the same walk as before: 2148 svcs with the same selector at every index,
+    founding cursor 1945, 1898 served, 74 out-param copyouts, 233 Mach traps
+    and 1914 of 1915 BSD svcs handled;
+  * the same terminus: `access` (BSD #33) with no matching founding event, at
+    shared-cache offset 0x4AE664 (PC 0x18A81E664; cache base 0x18A370000);
+  * 55,839,001 instructions (55,218,630 before), +1,012,351 of it between svc
+    #2127 (close) and #2128 (mprotect);
+  * 717 shared-cache pages (714 before).
+The pinned values live in codetracer-native-recorder
+ct_emulator/tests/support/eme5_predyld_characterization.nim.
+
+eme5_predyld_prestamp/one_write.ct is derived from this file; re-run its
+derive.sh whenever this one is re-recorded.
+
+==============================================================================
+EVERYTHING BELOW THIS LINE IS HISTORICAL.  It describes the recording this
+file was written for, which the 2026-11-16 re-recording replaced.  Its numbers
+(instruction counts, stop PCs, geids, counts, addresses) are NOT this file's.
+==============================================================================
+
 # eme5_predyld/one_write — the FOUNDING-ARMED inject fixture
 #
 # Victim: write(1,"one\n",4); return 0;  (programs/mcr_one_write.c, shared with

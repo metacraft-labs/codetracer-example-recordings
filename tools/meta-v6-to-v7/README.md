@@ -23,10 +23,9 @@ version byte back to 6, and requires the upgrade to return the original file
 byte for byte. It also checks the refusals, and it pins the committed
 fixtures this tool upgraded: each, with its version byte set back to 6, must
 have the sha256 of its version-6 file at `76e71a4^`, and must upgrade back to
-itself. The two `eme5` fixtures and `eme_m9c_2006/one_write.ct` were
-regenerated since, and are pinned by `../ctfs-v4-to-v5`: the `eme5` ones as
-the whole chain from their version-4 originals, `eme_m9c_2006` as its
-version-6 file with the record configuration's key renamed.
+itself. The macOS emulator fixtures and the macOS and Windows platform
+traces were re-recorded on 2026-11-16 at the current version, so they left
+the table; the JavaScript, Ruby and Linux x86-64 traces remain.
 
 ```sh
 TF=../../../codetracer-trace-format-nim/src   # the workspace sibling

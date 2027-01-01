@@ -1,29 +1,27 @@
 #!/usr/bin/env bash
-# Regenerate the C RR flow_test recording fixture.
+# Regenerate the C rr flow_test recording fixture.
 #
-# Scripted form of the manual command sequence documented in the repo
-# README ("RR recordings (Rust, C, Go, Nim)").  Builds the test program
-# with `ct-rr-support` and records it into this directory, producing the
-# standard CodeTracer RR trace-folder layout (rr/, files/, symbols.json,
-# trace_paths.json, trace_db_metadata.json).
+# Builds the test program with `ct-native-replay build` and records it with
+# `ct-native-replay record` into this directory, producing the CodeTracer rr
+# trace-folder layout (rr/, files/, trace.ct, symbols.json, trace_paths.json,
+# trace_db_metadata.json).
+#
+# A recording keeps the paths it was made from (the source, the binary, the
+# working and output folders), and rr captures the program's environment. So
+# everything happens under the neutral `/tmp/ct-example-recordings-build`, with
+# a cleared environment and HOME inside it: no home directory and no shell
+# variable reaches the fixture.
 #
 # Prerequisites:
-#   - Linux host with rr support.  rr needs hardware performance counters:
-#       * `kernel.perf_event_paranoid` <= 1
-#         (`sudo sysctl kernel.perf_event_paranoid=1`)
-#       * on bare metal / a VM that exposes the PMU; most cloud CI VMs and
-#         nested virtualisation do NOT expose the counters rr requires.
-#   - Nix dev shell from codetracer (provides `ct-rr-support`).
-#   - The codetracer sibling checkout (source of the test programs).
+#   - Linux host with rr support (`kernel.perf_event_paranoid` <= 1, a PMU the
+#     host exposes: bare metal or a VM that passes the counters through).
+#   - The codetracer nix dev shell, which provides ct-native-replay and the
+#     C toolchain.
+#   - The codetracer sibling checkout (source of the test program).
 #
-# Recording id: RR traces store their metadata in `trace_db_metadata.json`
-# with an integer `id` field — they do NOT carry a canonical UUIDv7
-# `recording_id`, and `ct-rr-support` has no `--recording-id` flag.  The
-# canonical id C_FLOW_TEST_RECORDING_ID below is pinned consumer-side
-# (codetracer/src/common/fixture_ids.nim, .../fixture_ids.rs,
-# codetracer-example-recordings/FIXTURE_IDS.md).  It is recorded here only
-# for reference; it becomes embedded once the RR recorder gains v3
-# `meta.dat` support (recorder-sweep #254).
+# Recording id: rr traces carry no canonical UUIDv7 `recording_id`; the id
+# C_FLOW_TEST_RECORDING_ID below is pinned consumer-side (codetracer/src/common/fixture_ids.nim,
+# .../fixture_ids.rs, FIXTURE_IDS.md).
 #
 # Run from the codetracer-example-recordings repo root:
 #   direnv exec ../codetracer bash c/flow_test/regenerate.sh
@@ -32,31 +30,28 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-
-# Locate the codetracer sibling repo (source of the RR test programs).
 CODETRACER="${CODETRACER:-$(cd "$REPO_ROOT/../codetracer" && pwd)}"
 
-# Pinned canonical recording id (reference only — see header note).
 C_FLOW_TEST_RECORDING_ID="019e3a35-2530-7c00-8aaa-43ff10010001"
 
-SOURCE="$CODETRACER/src/db-backend/test-programs/c/c_flow_test.c"
-BUILT="/tmp/c_flow_test"
-OUT_DIR="$SCRIPT_DIR"
+B=/tmp/ct-example-recordings-build
+NR="$(command -v ct-native-replay)"
+TOOLPATH="$(dirname "$(command -v gcc)"):$(dirname "$(command -v gcc)"):$(dirname "$NR"):/usr/bin:/bin"
 
-echo "=== Regenerating C RR flow_test fixture ==="
-echo "  Source:       $SOURCE"
-echo "  Built binary: $BUILT"
-echo "  Output dir:   $OUT_DIR"
-echo "  recording_id: $C_FLOW_TEST_RECORDING_ID (pinned consumer-side)"
-echo ""
+mkdir -p "$B/home" "$B/cache" "$B/tmp"
+cp "$CODETRACER/src/db-backend/test-programs/c/c_flow_test.c" "$B/c_flow_test.c"
 
-echo ">>> Building with ct-rr-support..."
-ct-rr-support build "$SOURCE" "$BUILT"
-echo ""
+echo ">>> Building $B/c_flow_test.c"
+(cd "$B" && env -i PATH="$TOOLPATH" HOME="$B/home" XDG_CACHE_HOME="$B/cache" TMPDIR="$B/tmp" \
+  LANG=C TZ=UTC GOCACHE="$B/cache/go" GOPATH="$B/home/go" \
+  "$NR" build "$B/c_flow_test.c" "$B/c_flow_test")
 
-echo ">>> Recording with ct-rr-support..."
-ct-rr-support record -o "$OUT_DIR" "$BUILT"
-echo ""
+echo ">>> Recording into $B/out-c"
+rm -rf "$B/out-c"
+(cd "$B" && env -i PATH="$(dirname "$NR"):/usr/bin:/bin" HOME="$B/home" TMPDIR="$B/tmp" \
+  LANG=C TZ=UTC "$NR" record -o "$B/out-c" "$B/c_flow_test")
 
-echo "=== Done ==="
-echo "  Trace folder: $OUT_DIR"
+echo ">>> Installing into $SCRIPT_DIR"
+find "$SCRIPT_DIR" -mindepth 1 -maxdepth 1 ! -name regenerate.sh -exec rm -rf {} +
+cp -a "$B/out-c/." "$SCRIPT_DIR/"
+echo "=== Done (recording_id $C_FLOW_TEST_RECORDING_ID pinned consumer-side) ==="

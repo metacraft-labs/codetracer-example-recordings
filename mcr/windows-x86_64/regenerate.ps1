@@ -79,7 +79,8 @@ try {
 Remove-Item -Path (Join-Path $ScriptDir "*.obj") -Force -ErrorAction SilentlyContinue
 Remove-Item -Path (Join-Path $ScriptDir "*.pdb") -Force -ErrorAction SilentlyContinue
 Remove-Item -Path (Join-Path (Split-Path $Binary) "*.ilk") -Force -ErrorAction SilentlyContinue
-Remove-Item -Path (Join-Path (Split-Path $Binary) "*.pdb") -Force -ErrorAction SilentlyContinue
+# The program's PDB stays until the portable export has bundled it (a replay
+# off Windows resolves `main` and source lines through it), and goes after.
 Write-Host ""
 
 # Step 3: Record raw trace
@@ -133,8 +134,28 @@ Write-Host ""
 # Step 4: Export portable trace (for GUI E2E tests)
 Write-Host ">>> Exporting portable trace..."
 Remove-Item -Path $Portable -Force -ErrorAction SilentlyContinue
-& $CtMcr export --portable -v --recording-id $PortableRecordingId -o $Portable $Trace
+# Windows system files may not be published (codetracer-pm d6358d701): the
+# portable trace carries them by reference only, resolved at replay from a
+# Windows sysroot, Microsoft's symbol server or a private remote.
+& $CtMcr export --portable -v --system-files=reference --recording-id $PortableRecordingId -o $Portable $Trace
 if ($LASTEXITCODE -ne 0) { throw "ct-mcr export failed with exit code $LASTEXITCODE" }
+Write-Host ""
+
+Remove-Item -Path (Join-Path (Split-Path $Binary) "*.pdb") -Force -ErrorAction SilentlyContinue
+
+# Step 4b: the raw trace, too, carries system files by reference only: its
+# boundary snapshot's ntdll.dll pages leave the page store (rebuilt at replay
+# from the file and a residual), and nothing else is bundled.
+Write-Host ">>> Rewriting the raw trace with system files by reference..."
+$RawRef = "$Trace.ref"
+Remove-Item -Path $RawRef -Force -ErrorAction SilentlyContinue
+& $CtMcr export --no-portable-payload -v --system-files=reference -o $RawRef $Trace
+if ($LASTEXITCODE -ne 0) { throw "ct-mcr export --no-portable-payload failed with exit code $LASTEXITCODE" }
+Move-Item -Force $RawRef $Trace
+foreach ($t in @($Trace, $Portable)) {
+    & $CtMcr trace audit-system-files $t
+    if ($LASTEXITCODE -ne 0) { throw "$t carries Windows system file bytes (audit exit $LASTEXITCODE)" }
+}
 Write-Host ""
 
 # Step 5: Verify

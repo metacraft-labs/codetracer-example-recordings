@@ -1,4 +1,9 @@
-# Verify every committed recording with both trace readers, on every change.
+# Verify every committed recording with both trace readers, on every change
+# that reaches a PR-gated branch: pushes to `dev`/`stable` and pull requests
+# into them. No CI runs on `agents` or on `agents-to-dev-*` pushes
+# (metacraft-dev-guidelines ci-workflow-standards.md "No CI on `agents`"); the
+# pre-commit hook below is the gate there, and this job runs once more on the
+# promotion pull request into `dev`.
 #
 # `.github/scripts/verify-all-recordings.sh` runs each committed `.ct` through
 # `verify-recordings.sh`: container v5 / `meta.dat` v7, the Nim reader
@@ -15,12 +20,20 @@
 # tables passed every check made through `ct-print`, and the Rust readers
 # refused them. The pre-commit hook runs the same check on a commit that
 # changes a recording (`pre-commit-verify-recordings.sh`).
+#
+# The job's log carries `TEST-COUNTS: executed=N passed=N failed=N skipped=N`
+# lines, which CI test audits read: one from `test_verify_all_recordings.sh`
+# (its cases) and one from `verify-all-recordings.sh` (each recording checked
+# is executed; each listed file refused as listed is skipped, with its reason
+# on a `SKIP:` line).
 
 name: "Verify recordings"
 
 on:
   push:
+    branches: [dev, stable]
   pull_request:
+    branches: [dev, stable]
   workflow_dispatch:
     inputs:
       codetracer_ref:
@@ -40,6 +53,7 @@ env:
 
 jobs:
   verify-recordings:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, nixos]
     timeout-minutes: 60
     defaults:
@@ -50,6 +64,9 @@ jobs:
         uses: actions/checkout@v5
         with:
           persist-credentials: false
+
+      - name: Test the recording counts
+        run: bash .github/scripts/test_verify_all_recordings.sh
 
       - name: Set up Nix
         uses: metacraft-labs/devops-modules/.github/setup-nix@dev

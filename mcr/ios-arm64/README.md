@@ -1,49 +1,47 @@
 # MCR Recording: iOS ARM64
 
-Recording from an iPhone 17 Pro simulator (iOS 26.2), ARM64.
+A real cooperative recording made in an iOS simulator (iOS 26.5, arm64) on an
+Apple Silicon Mac. Replay on a Linux host waits on cross-ISA arm64 replay
+(PLAT-73); the events and the entry snapshot are real.
 
 ## How it was recorded
 
-A pure C CTSP client was cross-compiled with Xcode clang for the iOS
-simulator target (`arm64-apple-ios18.0-simulator`), then executed inside
-the simulator via `xcrun simctl spawn`. The client connects to a
-stream-receiver running on the Mac over localhost TCP, sends CTSP
-EVENT_BATCH messages, and the receiver assembles them into a CTFS
-`.ct` trace file.
+`regenerate.sh` drives codetracer-native-recorder's
+`ct_cooperative/tests/record_ios_sim_fixture.sh`. It links the program
+`ct_cooperative/tests/fixtures/ios_sim_cooperative_fixture.c` (in that
+repository) against `libct_cooperative_sim.a`, runs it in a simulator with
+`xcrun simctl spawn`, and records its system calls over the network to the
+host's stream receiver, which writes the CTFS container. The receiver stores
+the program's entry snapshot (`cp0.regs`, `cp0.mem`) beside the 7 events
+(open, write, close, open, read, close, write).
+
+The driver records in a private simulator device set and builds against a copy
+of the nimble packages, so no home directory reaches the fixture; it fails if
+one does.
+
+This replaces the earlier synthetic flow (a synthetic CTSP client, since removed,
+whose placeholder blobs no reader decoded; its traces held no events).
 
 ## Contents
 
 | File | Description |
 |------|-------------|
-| `trace.ct` | Raw CTFS recording (10 EVENT_BATCH messages, 50 events, no embedded binaries). For emulator unit tests. |
-| `trace-portable.ct` | Enriched portable trace with embedded binaries and debug symbols. For GUI E2E tests via `ct host --trace-path`. |
-| `binaries/ios_ctsp_client` | ARM64 Mach-O executable (iOS simulator target) |
-| `source.c` | Symlink to `../../programs/ctsp_client.c` (shared CTSP client source). |
-| `regenerate.sh` | Script to rebuild the binary, record the trace, and export the portable trace. |
-
-## Device info
-
-- Simulator: iPhone 17 Pro (494EE9B4-51A3-4AEE-91C1-FA7E68CEB5DE)
-- OS: iOS 26.2 (simulator)
-- Architecture: arm64
+| `trace.ct` | The raw cooperative recording: 7 events and the entry snapshot. |
+| `trace-portable.ct` | The portable export, with the binary and its `.dSYM` bundled (`debug symbols: 1`). Pinned id `019e3a35-2543-7a00-8aaa-43ff20040002`. |
+| `binaries/ios_sim_cooperative_fixture` | The recorded program (arm64 Mach-O, iOS simulator), with its `.dSYM`. |
+| `regenerate.sh` | Builds the program, records it and exports the portable trace. |
 
 ## How to regenerate
 
 ```bash
-# From the codetracer-example-recordings repo root, inside the codetracer nix dev shell:
-direnv exec ../codetracer bash mcr/ios-arm64/regenerate.sh
+# On an Apple Silicon Mac with Xcode and an iOS simulator runtime, with
+# codetracer-native-recorder (agents be0b06d5e or later) beside this repository:
+(cd ../codetracer-native-recorder &&
+  nix develop --command bash ../codetracer-example-recordings/mcr/ios-arm64/regenerate.sh)
 ```
-
-Requires Xcode with iOS simulator runtime installed.
-
-This produces both `trace.ct` (raw) and `trace-portable.ct` (enriched).
 
 ## Usage in tests
 
-Used by DAP integration tests as a fixture for iOS ARM64 replay.
-
-Tests can:
-1. Load `trace.ct` directly for DAP inspection (metadata, events, registers).
-2. Read the binary from `binaries/ios_ctsp_client` and embed it into a copy of
-   the trace to test binary-aware replay.
-3. Verify that replay works both with and without the original binary present.
+Read by DAP and portable-trace tests as the iOS arm64 fixture. Tests that only
+read the container's members (metadata, events, the bundled binary) run on any
+host; replaying it on Linux needs cross-ISA arm64 replay (PLAT-73).

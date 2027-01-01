@@ -1,96 +1,102 @@
 #!/usr/bin/env bash
-# Regenerate the macOS ARM64 MCR recording fixture.
+# Regenerate the macOS ARM64 MCR recording fixture: a real recording of
+# ct_fixture_prog made by the cooperative recorder, with its entry snapshot.
 #
-# Produces TWO outputs:
-#   1. trace.ct — raw cooperative-mode recording (for emulator unit tests)
-#   2. trace-portable.ct — enriched portable trace with binaries,
-#      debug symbols, and source files (for GUI E2E tests)
+# Produces:
+#   binaries/ct_fixture_prog (+ .dSYM)  the program, built for the cooperative recorder
+#   trace.ct                            the recording (events + entry snapshot)
+#   trace-portable.ct                   its portable export (executable + .dSYM)
 #
-# Prerequisites:
-#   - macOS on Apple Silicon (ARM64)
-#   - Nix dev shell from codetracer (provides cc, ct-mcr, nim)
+# Prerequisites: an Apple Silicon Mac; Xcode's clang and dsymutil; nim and a
+# zstd library (the codetracer-native-recorder dev shell has both); ct-mcr
+# built in ../codetracer-native-recorder/ct_cli (`just build-ct-mcr`), for the
+# export.  The recording runs under a cleared environment, because the entry
+# snapshot copies the stack, environment strings included.
 #
-# Run from the codetracer-example-recordings repo root:
-#   direnv exec ../codetracer bash mcr/macos-arm64/regenerate.sh
+# Run from the codetracer-example-recordings repo root, in a scratch copy:
+#   bash mcr/macos-arm64/regenerate.sh
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-
-# Locate sibling repos
-CODETRACER="${CODETRACER:-$(cd "$REPO_ROOT/../codetracer" && pwd)}"
 NATIVE_RECORDER="${NATIVE_RECORDER:-$(cd "$REPO_ROOT/../codetracer-native-recorder" && pwd)}"
+CT_MCR="${CT_MCR:-$NATIVE_RECORDER/ct_cli/ct_cli}"
+COOP="$NATIVE_RECORDER/ct_cooperative"
 
-SOURCE="$REPO_ROOT/programs/ct_fixture_prog.c"
-BINARY="$SCRIPT_DIR/binaries/ct_fixture_prog"
-TRACE="$SCRIPT_DIR/trace.ct"
-PORTABLE="$SCRIPT_DIR/trace-portable.ct"
-
-FIXTURE_GEN="$NATIVE_RECORDER/ct_cooperative/tests/generate_recording_fixture.nim"
-
-# Canonical, pinned recording ids. Consumers hardcode these:
-#   codetracer/src/common/fixture_ids.nim
-#   codetracer/src/db-backend/tests/common/fixture_ids.rs
-#   codetracer-example-recordings/FIXTURE_IDS.md
-# Keep them in sync there if they ever change.
-RECORDING_ID="019e3a35-2542-7a00-8aaa-43ff20030001"
+# The portable export's id is pinned; consumers hardcode it
+# (codetracer/src/common/fixture_ids.nim, db-backend tests/common/fixture_ids.rs,
+# FIXTURE_IDS.md).  The raw trace's id is minted by the recorder:
+# ct_recording_init cannot pin it.
 PORTABLE_RECORDING_ID="019e3a35-2542-7a00-8aaa-43ff20030002"
 
-echo "=== Regenerating macOS ARM64 MCR fixture ==="
-echo "  Source: $SOURCE"
-echo "  Binary: $BINARY"
-echo "  Trace:  $TRACE"
-echo "  Portable: $PORTABLE"
-echo ""
+[ "$(uname -s)/$(uname -m)" = "Darwin/arm64" ] || { echo "needs an Apple Silicon Mac" >&2; exit 1; }
+[ -x "$CT_MCR" ] || { echo "ct-mcr not found at $CT_MCR (just build-ct-mcr)" >&2; exit 1; }
 
-# Step 1: Compile with debug info
-echo ">>> Compiling ct_fixture_prog..."
-mkdir -p "$SCRIPT_DIR/binaries"
-cc -O0 -g -lpthread -o "$BINARY" "$SOURCE"
-echo "  $(file "$BINARY")"
-echo ""
+# Under /tmp, not $TMPDIR: the recording and its export keep the build and
+# program paths, and $TMPDIR is a per-user folder (/var/folders/<id>/...).
+WORK="$(mktemp -d /tmp/ct-macos-fixture.XXXXXX)"
+trap 'rm -rf "$WORK"' EXIT
 
-# Step 2: Record (cooperative mode via fixture generator)
-# Build the generator, then invoke the binary directly.  Passing the args
-# through `nim c -r ... --` leaks the `--` separator into the program's
-# argv on current Nim, which the generator's parser rejects.
-echo ">>> Recording with cooperative-mode fixture generator..."
-rm -f "$TRACE"
-GEN_BIN="${FIXTURE_GEN%.nim}"
-(cd "$NATIVE_RECORDER" && nim c "$FIXTURE_GEN")
-"$GEN_BIN" --output="$TRACE" --program="$BINARY" --recording-id="$RECORDING_ID"
-echo ""
+# The recorder is built from a copy under $WORK, with the nimble packages
+# reached through $WORK too: the archive embeds the source paths it was built
+# from (assertion messages, debug info), and a checkout or ~/.nimble under a
+# home directory would put the developer's account name into a public fixture.
+echo ">>> Building libct_cooperative_macos.a"
+TRACE_FORMAT_NIM="${TRACE_FORMAT_NIM:-$(cd "$NATIVE_RECORDER/../codetracer-trace-format-nim" && pwd)}"
+mkdir -p "$WORK/src/codetracer-native-recorder" "$WORK/nimble-home"
+for pkg in ct_cooperative ct_runtime ct_interpose ct_ringbuf ct_events ct_time_model \
+           ct_sync ct_snapshot ct_recorder ct_trace_store; do
+  cp -R "$NATIVE_RECORDER/$pkg" "$WORK/src/codetracer-native-recorder/"
+done
+cp "$NATIVE_RECORDER/config.nims" "$WORK/src/codetracer-native-recorder/"
+cp -R "$TRACE_FORMAT_NIM" "$WORK/src/codetracer-trace-format-nim"
+# A copy, not a link: Nim resolves a link to its target's path.
+mkdir -p "$WORK/nimble-home/.nimble"
+cp -R "${NIMBLE_DIR:-$HOME/.nimble}/pkgs2" "$WORK/nimble-home/.nimble/pkgs2"
+COOP="$WORK/src/codetracer-native-recorder/ct_cooperative"
+rm -rf "$COOP/build"
+(cd "$COOP" && CODETRACER_HOST_HOME="$WORK/nimble-home" bash macos_build.sh)
 
-# Step 3: Find ct-mcr
-CT_MCR=""
-if [ -x "$NATIVE_RECORDER/ct_cli/ct_cli" ]; then
-	CT_MCR="$NATIVE_RECORDER/ct_cli/ct_cli"
-elif command -v ct-mcr &>/dev/null; then
-	CT_MCR=$(command -v ct-mcr)
-fi
+ZSTD_LIB="${ZSTD_LIB:-$(pkg-config --variable=libdir libzstd 2>/dev/null || true)}"
+[ -n "$ZSTD_LIB" ] && [ -e "$ZSTD_LIB/libzstd.dylib" ] || { echo "set ZSTD_LIB to a directory with libzstd.dylib" >&2; exit 1; }
 
-if [ -z "$CT_MCR" ]; then
-	echo ">>> Building ct-mcr..."
-	(cd "$NATIVE_RECORDER" && just build-ct-mcr)
-	CT_MCR="$NATIVE_RECORDER/ct_cli/ct_cli"
-fi
-echo "  ct-mcr: $CT_MCR"
-echo ""
+echo ">>> Building ct_fixture_prog for the cooperative recorder"
+mkdir -p "$WORK/build" "$SCRIPT_DIR/binaries"
+# The wrapper includes the program as `source.c`, so its line table names
+# source.c, the file a viewer of this fixture is shown.
+cp "$REPO_ROOT/programs/ct_fixture_prog.c" "$WORK/build/source.c"
+cp "$SCRIPT_DIR/ct_fixture_prog_coop.c" "$SCRIPT_DIR/ct_fixture_coop_shim.c" "$WORK/build/"
+# Compiled to objects in $WORK first: a one-step compile-and-link leaves its
+# objects in $TMPDIR, and the debug map names them.
+(cd "$WORK/build" && /usr/bin/clang -O0 -g -I"$COOP/include" -I. -c \
+  ct_fixture_prog_coop.c ct_fixture_coop_shim.c)
+(cd "$WORK/build" && /usr/bin/clang -g \
+  -o ct_fixture_prog ct_fixture_prog_coop.o ct_fixture_coop_shim.o \
+  "$COOP/build/libct_cooperative_macos.a" -L"$ZSTD_LIB" -lzstd \
+  -framework Foundation -framework Metal -framework CoreFoundation \
+  -framework Security -lobjc -lpthread \
+  -Wl,-e,_ct_recording_entry)
+(cd "$WORK/build" && /usr/bin/dsymutil ct_fixture_prog)
+/usr/bin/clang -O2 -o "$WORK/noaslr" "$SCRIPT_DIR/noaslr.c"
 
-# Step 4: Export as portable trace (for GUI E2E tests)
-# The cooperative trace stores just the program name without path,
-# so run the export from the binaries dir where the binary can be found.
-echo ">>> Exporting portable trace..."
-rm -f "$PORTABLE"
-(cd "$SCRIPT_DIR/binaries" && "$CT_MCR" export --portable -v \
-	--recording-id "$PORTABLE_RECORDING_ID" -o "$PORTABLE" "$TRACE")
-echo ""
+echo ">>> Recording (ASLR off, cleared environment)"
+mkdir -p "$WORK/home"
+env -i PATH=/usr/bin:/bin HOME="$WORK/home" LANG=C TZ=UTC \
+  CT_FIXTURE_TRACE="$WORK/trace.ct" \
+  "$WORK/noaslr" "$WORK/build/ct_fixture_prog"
 
-# Step 5: Verify
-TRACE_SIZE=$(wc -c < "$TRACE" | tr -d ' ')
-PORTABLE_SIZE=$(wc -c < "$PORTABLE" | tr -d ' ')
+echo ">>> Exporting the portable trace"
+(cd "$WORK/build" && CT_LICENSE_DEV_NO_FFI=1 "$CT_MCR" export --portable -v \
+  --recording-id "$PORTABLE_RECORDING_ID" -o "$WORK/trace-portable.ct" "$WORK/trace.ct")
+
+rm -rf "$SCRIPT_DIR/binaries/ct_fixture_prog" "$SCRIPT_DIR/binaries/ct_fixture_prog.dSYM"
+cp -R "$WORK/build/ct_fixture_prog" "$WORK/build/ct_fixture_prog.dSYM" "$SCRIPT_DIR/binaries/"
+cp "$WORK/trace.ct" "$SCRIPT_DIR/trace.ct"
+cp "$WORK/trace-portable.ct" "$SCRIPT_DIR/trace-portable.ct"
+
 echo "=== Done ==="
-echo "  trace.ct:          $TRACE_SIZE bytes (raw, for emulator tests)"
-echo "  trace-portable.ct: $PORTABLE_SIZE bytes (enriched, for GUI E2E)"
-echo "  binary:            $(wc -c < "$BINARY" | tr -d ' ') bytes"
+echo "  trace.ct:          $(wc -c < "$SCRIPT_DIR/trace.ct" | tr -d ' ') bytes"
+echo "  trace-portable.ct: $(wc -c < "$SCRIPT_DIR/trace-portable.ct" | tr -d ' ') bytes"
+echo "Scan both for credential-shaped names before committing:"
+echo "  grep -aoE '[A-Z][A-Z0-9_]{2,}=' <file> | sort -u   (cp0.mem is compressed: also scan it decompressed)"

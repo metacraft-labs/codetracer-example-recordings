@@ -674,8 +674,19 @@ jobs:
           }
 
           Invoke-Native "nimble install" { nimble install results stew -y }
+          # codetracer-trace-format-nim links zstd under MSVC only from the
+          # paths it is given (zstd_bindings.nim, since 30bf1a1); without them
+          # ct-print's compile fails on `zstd.h`.
+          $env:CT_ZSTD_INCLUDE_DIR = "C:\zstd\include"
+          $env:CT_ZSTD_LIBRARY_FILE = "C:\zstd\lib\zstd.lib"
 
           Push-Location ..\codetracer-native-recorder
+          # ct_cli resolves its nimble dependencies only through nimble's own
+          # resolution (`nimble.paths`, scripts/one_nimble_resolution.nims since
+          # recorder 3be5c2e9b), which a plain `nim c` refuses without.
+          Push-Location ct_cli
+          Invoke-Native "nimble setup (ct_cli)" { nimble setup -y }
+          Pop-Location
           Invoke-Native "ct_mcr.exe build" { nim c --cc:vcc -d:release -o:ct_cli/ct_mcr.exe ct_cli/src/ct_cli.nim }
           # The recorder's `build-interpose-windows-release` recipe, step for
           # step: the DLL links the MASM thunks it assembles first, and its

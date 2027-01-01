@@ -3,14 +3,14 @@
   "program": "/tmp/ct-example-recordings-build/rust_flow_test",
   "args": [],
   "env": "",
-  "workdir": "/home/zahary/metacraft/codetracer-main/codetracer-rr-backend/codetracer-example-recordings",
+  "workdir": "/tmp/ct-example-recordings-build",
   "output": "",
   "sourceFolders": [
-    "/home/zahary/metacraft/codetracer-main/codetracer/src/db-backend/test-programs/rust"
+    "/tmp/ct-example-recordings-build"
   ],
   "lowLevelFolder": "",
   "compileCommand": "",
-  "outputFolder": "/home/zahary/metacraft/codetracer-main/codetracer-rr-backend/codetracer-example-recordings/rust/flow_test",
+  "outputFolder": "/tmp/ct-example-recordings-build/out-rust",
   "date": "",
   "duration": "",
   "lang": 2,
@@ -21,7 +21,7 @@
   "archiveServerID": -1,
   "shellID": -1,
   "teamID": -1,
-  "rrPid": 3676119,
+  "rrPid": 3452283,
   "exitCode": 0,
   "calltraceMode": 0,
   "downloadKey": "",

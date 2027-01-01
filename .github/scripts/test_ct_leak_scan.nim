@@ -59,6 +59,36 @@ proc containerBytes(members: openArray[(string, seq[byte])]): seq[byte] =
     doAssert c.writeToFile(f, body).isOk
   c.toBytes()
 
+proc msfPdb(injected: int): seq[byte] =
+  ## A minimal MSF 7.00 PDB with 512-byte blocks: superblock, free-block map,
+  ## block map, directory, PDB info stream (naming `/src/headerblock`), and
+  ## the header-block stream whose table holds `injected` entries (-1: the
+  ## stream is empty).
+  const B = 512
+  proc le(v: int): seq[byte] =
+    @[byte(v and 0xff), byte((v shr 8) and 0xff), byte((v shr 16) and 0xff),
+      byte((v shr 24) and 0xff)]
+  var info = le(20000404) & le(0) & le(1) & newSeq[byte](16)
+  let names = bytesOf("/src/headerblock\0")
+  info.add le(names.len) & names
+  info.add le(1) & le(1) & le(1) & le(1) & le(0) & le(0) & le(2)
+  var header: seq[byte]
+  if injected >= 0:
+    header = le(19980827) & le(64) & newSeq[byte](56)
+    header.add le(injected) & le(max(injected, 1))
+  let dir = le(3) & le(0) & le(info.len) & le(header.len) & le(4) & le(5)
+  var blocks = newSeq[seq[byte]](6)
+  blocks[0] = bytesOf("Microsoft C/C++ MSF 7.00\r\n\x1aDS\0\0\0") &
+    le(B) & le(1) & le(6) & le(dir.len) & le(0) & le(2)
+  blocks[2] = le(3)
+  blocks[3] = dir
+  blocks[4] = info
+  blocks[5] = header
+  for b in blocks:
+    var padded = b
+    padded.setLen(B)
+    result.add padded
+
 proc writeContainer(path: string, members: openArray[(string, seq[byte])]) =
   writeFile(path, cast[string](containerBytes(members)))
 
@@ -177,6 +207,17 @@ proc main(): int =
       bytesOf("/src/headerblock\0") & noise(bs, 13))])
   cases.add Case(name: "pdb-injected-sources", wantExit: 1,
     wantText: @["REFUSED pdb-sources"])
+
+  # --- a PDB whose injected-source table is walked: MSVC's linker writes an
+  # empty `/src/headerblock` table into every /DEBUG PDB, which is not a leak;
+  # one entry in it is.
+  # (-1: the stream is named and zero bytes long, as MSVC writes it.)
+  for (count, wantExit, want) in [(-1, 0, "present and empty"),
+                                  (0, 0, "present and empty"),
+                                  (1, 1, "REFUSED pdb-sources")]:
+    let name = "pdb-headerblock-" & $count
+    writeContainer(dir / (name & ".ct"), @[("d/0001", msfPdb(count))])
+    cases.add Case(name: name, wantExit: wantExit, wantText: @[want])
 
   # --- a path split across two successive zstd frames of one stream, cut
   # inside the `\Users\` separator: neither frame holds a match by itself.

@@ -1,3 +1,28 @@
+eme_m9c_2006/one_write.ct — RE-RECORDED 2026-11-16
+====================================================
+
+Recorded on m4 (Apple Silicon, SIP disabled) by
+codetracer-native-recorder 92f3a34c with the committed driver
+ct_cli/tests/record_macos_eme_m9c_2006.nim.
+
+Shape: 2052 founding svcs (as many as the recording it replaced) + the
+program's write + exit; interpose dylib
+1,410,304 B; tstart.bpat with 5 images and 14 regions.
+
+Replay, measured on m4 against native-recorder 92f3a34c
+(test_macos_eme_m9c_2006_replay, test_macos_strong_kernel_replay): every
+pinned value held except the exit svc's PC, 0x1021992C8 (0x1021912C8 before).
+That svc is in the reconstructed libsystem_kernel stub (tstart.bpat's
+2,146,304-byte stub region), which this recording's kernel placed at
+0x1020BC000 (0x1020B4000 before); its offset into the stub, 0xDD2C8, is
+unchanged.  The replay reaches the program's exit with "one\n" in all modes.
+
+==============================================================================
+EVERYTHING BELOW THIS LINE IS HISTORICAL.  It describes the recording this
+file was written for, which the 2026-11-16 re-recording replaced.  Its numbers
+(instruction counts, stop PCs, geids, counts, addresses) are NOT this file's.
+==============================================================================
+
 # eme_m9c_2006/one_write — §1A.9 REACH-INDEPENDENT whole-program svc-capture
 # via the FAST INLINE DETOUR tier (no per-syscall trap) one_write recording.
 #
@@ -409,3 +434,84 @@
 # latter derived from the 360 create frame.  For contrast, the fixture this
 # replaces had ONE distinct raw stamp whose value was 0x00000000 and
 # `attributionActive` false — it pre-dated the stamp entirely.
+#
+# RE-RECORDED 2026-11-15 on m4 (macOS 25F80, the host the fixture is bound to)
+# ----------------------------------------------------------------------------
+# The previous recording predates codetracer-native-recorder 5036212b (one GEID,
+# ctTid and CtPid space per recording; ring transport 2, a 128-byte ring header),
+# whose message says a trace recorded before it is re-recorded, not read.  Read
+# by the current emulator it stopped at cursor 0 in strong-userspace serving.
+#
+# Recorded with the committed driver at codetracer-native-recorder e78cdadb plus
+# the three fixes committed with this fixture (the emulator lays out the caps
+# GEID page as the recorder parent does; the shim's pre-dyld main thread and the
+# founding wrapper draw GEIDs from one cursor again; the in-guest restore table
+# carries mach_port_allocate (-16) and getrlimit (194)).  It is draw "h" of four
+# taken with those fixes: 2050 founding events, arc4 14 served, predyldServed
+# 1951; default, strong-userspace and strong-kernel serving all reach the exit
+# at cursor 2052 with "one\n" and exit code 0.
+#
+# THE SHAPE, AS THE NOTE ABOVE REQUIRES: 2050 events, NOT the 2051-event shape.
+# Two of the four draws were this shape (both replay to the exit with identical
+# numbers), one was the 2051 shape (an extra 4 MiB mach_vm_map, replay stops at
+# cursor 2012), one stopped at cursor 16 (an early extra getpid, a separately
+# documented variance).
+#
+# The 2051 shape is now explained.  macOS malloc picks a segment group by CPU
+# cluster, read with `mrs x11, TPIDR_EL0` in
+# `_xzm_xzone_find_and_malloc_from_freelist_chunk`; the injected in-child-setup
+# record path does not capture CPU identity, so the replay reads cluster 0 every
+# time.  The extra map is recorded only when the main thread's two reads saw
+# different clusters.  Forcing the replayed reads to {1, 0} or {1, 2} replays a
+# 2051-shape recording to the exit; {1, 1} or a constant 0 stops it at 2012.
+# Filed in codetracer-specs issues (2026-11-15, the injected macOS record path
+# does not capture CPU identity).
+#
+# `one_write.ct.head.json` is removed: the recorder no longer writes the sidecar
+# (readers follow the container), and the one left here described the previous
+# recording (2141 events).
+#
+# RE-RECORDED 2026-11-15 (second time), WITH CPU IDENTITY CAPTURED.
+# codetracer-native-recorder 293d7fe6 plus the in-child-setup CPU-identity
+# capture (codetracer-pm issue 2026-11-15, "the injected macOS record path does
+# not capture the CPU cluster malloc reads"): the founding parent arms every
+# shared-cache `mrs Xt, TPIDR_EL0` at the CDRV rendezvous and every counter
+# `mrs` in disk-dyld's __text before the child runs, steps each read the main
+# thread makes, and appends it to the main thread's stream as
+# evCpuNondeterministic (cnoMrsTpidrEl0 / cnoMrsCounter).
+#
+# THIS DRAW IS DELIBERATELY THE 2051-EVENT SHAPE that could not be replayed
+# before: its main thread's two xzone reads saw cluster 1 (0x1005) and then
+# cluster 2 (0x200F), so it carries the extra 4 MiB segment growth.  The replay
+# serves both reads (and dyld's 10 counter reads) and reaches the exit at cursor
+# 2053 with "one\n" and exit code 0 in default, strong-userspace and
+# strong-kernel serving.  Draw fx7 of a 7-draw fixture campaign on m4
+# (macOS 25F80), chosen for that shape.
+#
+# STILL NOT EVERY DRAW: about a third of recordings on a loaded host carry an
+# extra disk-dyld `getpid` before `proc_info` and stop at cursor 16.  That is a
+# separate input, not yet captured.  The likely mechanism, read from the
+# disassembly and the recorded sequence but not yet observed: dyld's `getpid`
+# caches the pid with an `stxr` whose status it discards, and only issues the
+# svc while that cache is empty, so a failed store at record time makes a
+# second svc that the emulator, whose store always succeeds, never issues.  It
+# occurs with the CPU-identity capture disabled too.
+#
+# RE-RECORDED 2026-11-16 WITH STORE-EXCLUSIVE OUTCOMES CAPTURED.
+# codetracer-native-recorder 39bab6bd plus the store-exclusive capture (the
+# cursor-16 stop): dyld's `getpid` caches the pid with
+# `ldxr w10,[x9]; cbnz w10; stxr wzr,w0,[x9]; ret` and ignores the store's
+# status.  The founding parent now puts a `brk` on that `ret` (disk-dyld,
+# cache-dyld and libsystem_kernel `__getpid` -- the only discarded-status
+# exclusive stores in dyld and in all 3646 cache images on 25F80), reads the
+# loaded value, the stored value and memory there, and appends the outcome as
+# evCpuNondeterministic/cnoStoreExclusive; the emulator applies it.
+#
+# OBSERVED, not inferred: on every draw that carried the extra early `getpid`
+# the parent saw disk-dyld's first store FAIL (loaded 0, stored the pid, memory
+# still 0), and on no other draw.  This draw is one of those (the first store
+# failed, the second stored), and its two xzone reads also saw cluster 2 then
+# cluster 1.  2052 founding events; default, strong-userspace and strong-kernel
+# serving reach the exit at cursor 2054 with "one\n" and exit code 0.  Replayed
+# by native-recorder 39bab6bd, which does not apply the outcome, it stops at
+# cursor 16 in all three modes.

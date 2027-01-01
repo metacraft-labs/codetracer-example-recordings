@@ -1,3 +1,27 @@
+eme_m9c_bigdylib/one_write.ct — RE-RECORDED 2026-11-16
+========================================================
+
+Recorded on m4 (Apple Silicon, SIP disabled) by
+codetracer-native-recorder 92f3a34c with the eme_m9c_2006 driver,
+CT_REC_FIXTURE_NAME=eme_m9c_bigdylib.
+
+Shape: 2050 founding svcs + the program's write + exit (2051 before: one
+mach_vm_map fewer, the draw-dependent libsystem_malloc segment growth; every
+other selector's count is unchanged).  The interpose dylib is 1,410,304 B
+(1,138,624 before); its two whole-file mmaps are still events 89 and 93, and
+its __TEXT segment map at event 100 (MAP_FIXED, 1,081,344 B) is now over
+1 MiB as well.  tstart.bpat: 5 images, 14 regions, 522 libsystem_kernel sites.
+
+Replay, measured on m4 against native-recorder 92f3a34c
+(test_macos_eme_m9c_bigdylib_replay): mrsExit, exit code 0, "one\n",
+predyldRecordCount 2050, cursor 2052 (every founding svc consumed).
+
+==============================================================================
+EVERYTHING BELOW THIS LINE IS HISTORICAL.  It describes the recording this
+file was written for, which the 2026-11-16 re-recording replaced.  Its numbers
+(instruction counts, stop PCs, geids, counts, addresses) are NOT this file's.
+==============================================================================
+
 # eme_m9c_bigdylib/one_write — the eme_m9c_2006 configuration, recorded with an
 # injected interpose dylib LARGER THAN 1 MiB.
 #

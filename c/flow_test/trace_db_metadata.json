@@ -3,14 +3,14 @@
   "program": "/tmp/ct-example-recordings-build/c_flow_test",
   "args": [],
   "env": "",
-  "workdir": "/home/zahary/metacraft/codetracer-main/codetracer-rr-backend/codetracer-example-recordings",
+  "workdir": "/tmp/ct-example-recordings-build",
   "output": "",
   "sourceFolders": [
-    "/home/zahary/metacraft/codetracer-main/codetracer/src/db-backend/test-programs/c"
+    "/tmp/ct-example-recordings-build"
   ],
   "lowLevelFolder": "",
   "compileCommand": "",
-  "outputFolder": "/home/zahary/metacraft/codetracer-main/codetracer-rr-backend/codetracer-example-recordings/c/flow_test",
+  "outputFolder": "/tmp/ct-example-recordings-build/out-c",
   "date": "",
   "duration": "",
   "lang": 0,
@@ -21,7 +21,7 @@
   "archiveServerID": -1,
   "shellID": -1,
   "teamID": -1,
-  "rrPid": 3676375,
+  "rrPid": 3450425,
   "exitCode": 0,
   "calltraceMode": 0,
   "downloadKey": "",
